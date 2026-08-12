@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/ground">
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <ImageView
+        android:layout_width="150dp"
+        android:layout_height="150dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="4dp"
+        android:src="@drawable/logo_hope"
+        android:contentDescription="HOPE SOS Colombia" />
+
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="20dp"
+        android:gravity="center"
+        android:textColor="@color/muted"
+        android:text="Tu celular se convierte en un detector. Busca relojes y audífonos prendidos, redes de auxilio, y golpes en las paredes. Todo lo que encuentre lo manda al mapa del equipo de rescate." />
+
+    <Button
+        android:id="@+id/toggleBtn"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:textSize="17sp"
+        android:text="▶ Empezar a buscar" />
+
+    <Button
+        android:id="@+id/mapBtn"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="8dp"
+        android:textSize="16sp"
+        android:text="🗺  Ver el mapa del equipo  ▶" />
+
+    <!-- tarjeta de estado: 3 filas, una por capacidad, para que se entienda que hace la app -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:orientation="vertical"
+        android:background="@color/surface"
+        android:padding="16dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text" android:textSize="15sp" android:text="⌚  Relojes y audífonos" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/muted" android:textSize="12sp"
+                    android:text="Manillas, relojes inteligentes y audífonos que la gente lleva puestos. Siguen emitiendo señal aunque la persona esté inconsciente." />
+            </LinearLayout>
+            <TextView android:id="@+id/bleStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/muted" android:textSize="15sp" android:text="apagado" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" android:layout_marginVertical="10dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text" android:textSize="15sp" android:text="🆘  Redes de auxilio" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/muted" android:textSize="12sp"
+                    android:text="Celulares que prendieron su zona wifi con un nombre que empieza en SOS para pedir ayuda. Ej: SOS-JUAN-2PERSONAS." />
+            </LinearLayout>
+            <TextView android:id="@+id/wifiStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/muted" android:textSize="15sp" android:text="apagado" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" android:layout_marginVertical="10dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text" android:textSize="15sp" android:text="📍  Dónde estás parado" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/muted" android:textSize="12sp"
+                    android:text="Tu ubicación en el mapa, para que el equipo sepa desde dónde estás buscando." />
+            </LinearLayout>
+            <TextView android:id="@+id/gpsStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/muted" android:textSize="15sp" android:text="apagado" />
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/line" android:layout_marginVertical="10dp" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/text" android:textSize="15sp" android:text="🔨  Golpes en las paredes" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/muted" android:textSize="12sp"
+                    android:text="Escucha por el micrófono si alguien está golpeando algo con ritmo para llamar la atención. Haga silencio para que funcione mejor." />
+            </LinearLayout>
+            <TextView android:id="@+id/tapStatus" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/muted" android:textSize="15sp" android:text="apagado" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- banner: solo visible si se detecto un patron ritmico en los ultimos segundos.
+         EXPERIMENTAL, nunca es confirmacion, siempre "anda a revisar" -->
+    <LinearLayout
+        android:id="@+id/tapBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="vertical"
+        android:background="#331FB35A"
+        android:padding="14dp"
+        android:visibility="gone">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ok"
+            android:textStyle="bold"
+            android:textSize="15sp"
+            android:text="🔨 Se escucharon golpes con ritmo" />
+        <TextView
+            android:id="@+id/tapBannerDetail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/text"
+            android:textSize="13sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/muted"
+            android:textSize="11sp"
+            android:text="Puede ser ruido normal (pasos, lluvia, escombros moviéndose). No quiere decir que haya alguien. Avísele al equipo y vayan a revisar." />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/lastSentText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center"
+        android:textColor="@color/muted"
+        android:textSize="12sp" />
+
+    <!-- radar local: lo que ESTE telefono detecta ahora, sin depender del board web -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="22dp"
+        android:textColor="@color/text"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:text="📡  Lo que su celular está detectando" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/muted"
+        android:textSize="12sp"
+        android:text="Cada punto es un aparato encontrado. Entre más cerca del centro, más cerca de usted está." />
+
+    <com.hopesoscolombia.app.RadarView
+        android:id="@+id/radarView"
+        android:layout_width="match_parent"
+        android:layout_height="340dp"
+        android:layout_marginTop="10dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/muted"
+        android:textSize="11sp"
+        android:text="La distancia es aproximada, no exacta. El lado hacia donde aparece el punto NO indica la dirección real: el celular no puede saber de dónde viene la señal." />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:gravity="center"
+        android:textColor="@color/muted"
+        android:textSize="11sp"
+        android:text="🕊️ Software libre y gratuito. No se comercializa, no se cobra y no se recauda dinero con esta herramienta. Hecha únicamente con fines de ayuda humanitaria." />
+</LinearLayout>
+</ScrollView>

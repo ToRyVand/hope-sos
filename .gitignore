@@ -1,0 +1,43 @@
+# ─── SECRETOS Y DATOS DE OPERACION ───
+# Nada de esto puede llegar al repositorio: expone claves o ubicaciones de
+# personas reales en una emergencia.
+CLAVES.local.md
+*.local.md
+.env
+*.key
+*.pem
+
+# Bases de datos: contienen detecciones con coordenadas reales
+*.db
+*.db-wal
+*.db-shm
+
+# Logs de captura: MACs y ubicaciones de dispositivos de personas
+*.csv
+!ejemplo*.csv
+
+# ─── Python ───
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ─── Android / Gradle ───
+apk/.gradle/
+apk/app/build/
+apk/build/
+apk/local.properties
+apk/.idea/
+apk/*.iml
+*.apk
+*.keystore
+*.jks
+
+# ─── Herramientas ───
+.claude/
+.DS_Store
+
+# ─── Material grafico fuente (pesado, no versionado) ───
+*.jpeg
+*.jpg
+!apk/app/src/main/res/**/*.png

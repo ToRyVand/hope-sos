@@ -1,0 +1,127 @@
+<title>Instalar HOPE SOS Colombia — App Android</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ground: #0B0B0C; --surface: #17171B; --line: #2C2C33;
+    --text: #F2F1EE; --muted: #9A9AA2;
+    --flag-y: #FCD116; --flag-b-text: #5C8AFF; --flag-r: #CE1126; --amber: #FFB300;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--text); font-family: var(--sans); line-height: 1.55; }
+  main { max-width: 34rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  .brand { font-size: 1.4rem; font-weight: 850; margin-bottom: .3rem; }
+  .brand .h { color: var(--flag-y); } .brand .s { color: var(--flag-b-text); } .brand .c { color: var(--flag-r); }
+  #flagBar { height: 5px; margin: .5rem 0 1.5rem; border-radius: 2px;
+    background: linear-gradient(to bottom, var(--flag-y) 0 50%, #003893 50% 75%, var(--flag-r) 75% 100%); }
+  h1 { font-size: 1.3rem; margin: 0 0 .6rem; }
+  .lede { color: var(--muted); margin-bottom: 1.5rem; }
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: 1.2rem; }
+  .box h2 { font-size: .95rem; margin: 0 0 .5rem; color: var(--amber); }
+  .warn { border-color: var(--flag-r); }
+  .warn h2 { color: var(--flag-r); }
+  ol { margin: 0; padding-left: 1.2rem; }
+  li { margin: .4rem 0; }
+  .tool { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+  .tool:last-child { border-bottom: none; padding-bottom: 0; }
+  .tname { font-weight: 700; font-size: .98rem; margin-bottom: .15rem; }
+  .tdesc { font-size: .88rem; color: var(--muted); }
+  .box.warn p + p { margin-top: .6rem; }
+  .box.libre { border-color: #4CFF8A; }
+  .box.libre h2 { color: #4CFF8A; }
+  .box.libre p + p { margin-top: .6rem; }
+  code { background: var(--ground); border: 1px solid var(--line); border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
+  .dl { display: block; text-align: center; background: var(--amber); color: #000; font-weight: 800;
+    text-decoration: none; padding: 1rem; border-radius: 10px; font-size: 1.05rem; margin: 1.5rem 0 .6rem; }
+  .dl:active { opacity: .85; }
+  .fine { font-size: .78rem; color: var(--muted); text-align: center; }
+  footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
+</style>
+
+<main>
+  <div class="brand"><span class="h">HOPE</span> <span class="s">SOS</span> <span class="c">COLOMBIA</span></div>
+  <div id="flagBar"></div>
+
+  <h1>La app que convierte su celular en un detector</h1>
+  <p class="lede">Ayuda a encontrar personas atrapadas después de un derrumbe o un temblor. Todo lo que su celular encuentre se manda al mapa que ve el equipo de rescate. Se instala en 2 minutos y solo tiene un botón.</p>
+
+  <div class="box">
+    <h2>Qué busca la app</h2>
+
+    <div class="tool">
+      <div class="tname">⌚ Relojes y audífonos</div>
+      <div class="tdesc">Encuentra manillas, relojes inteligentes y audífonos que la gente lleva puestos. <b>Sirve incluso si la persona está inconsciente</b>: esos aparatos siguen mandando señal solos, sin que nadie los toque.</div>
+    </div>
+
+    <div class="tool">
+      <div class="tname">🆘 Redes de auxilio</div>
+      <div class="tdesc">Busca celulares que prendieron su zona wifi con un nombre que empieza en <b>SOS</b> para pedir ayuda. Por ejemplo: <code>SOS-JUAN-2PERSONAS</code>. Es la forma más clara de pedir auxilio si la persona está consciente.</div>
+    </div>
+
+    <div class="tool">
+      <div class="tname">🔨 Golpes en las paredes</div>
+      <div class="tdesc">Escucha por el micrófono si alguien golpea una pared o un tubo con ritmo para llamar la atención. También mide qué tan grave o agudo es el sonido, para ayudar a diferenciar un golpe en concreto de una voz o un grito. <b>Haga silencio</b> para que funcione mejor.</div>
+    </div>
+
+    <div class="tool">
+      <div class="tname">📡 Radar en la pantalla</div>
+      <div class="tdesc">Muestra en el momento todo lo que su celular va encontrando, aunque no tenga internet. Entre más cerca del centro esté el punto, más cerca de usted está.</div>
+    </div>
+
+    <div class="tool">
+      <div class="tname">📍 Su ubicación</div>
+      <div class="tdesc">Manda dónde está parado, para que el equipo sepa desde dónde está buscando y pueda coordinar la búsqueda sin repetir zonas.</div>
+    </div>
+  </div>
+
+  <div class="box warn">
+    <h2>⚠️ Lo que la app NO hace</h2>
+    <p><b>No detecta personas, detecta aparatos.</b> Si alguien no tiene celular, se le acabó la batería o lo tiene apagado, la app no lo va a encontrar. Que no aparezca nada <b>no quiere decir que no haya nadie</b>.</p>
+    <p>Es una <b>ayuda</b> para los rescatistas, los perros y los equipos de sonido profesionales. Nunca los reemplaza. Siempre coordine con Bomberos, Cruz Roja y la Defensa Civil.</p>
+  </div>
+
+  <div class="box warn">
+    <h2>⚠️ Su celular le va a mostrar una alerta al instalar</h2>
+    <p>Esta app <b>no está en la tienda de Google Play</b> porque es una herramienta abierta hecha para emergencias, no una app comercial. Por eso Android la marca como "de origen desconocido" y le muestra un aviso.</p>
+    <p><b>Eso no significa que tenga un virus.</b> Significa que no pasó por la revisión de la tienda. Abajo le explicamos cómo continuar.</p>
+  </div>
+
+  <div class="box">
+    <h2>Cómo instalarla, paso a paso</h2>
+    <ol>
+      <li>Toque el botón verde de abajo. Se descarga un archivo que termina en <code>.apk</code>.</li>
+      <li>Abra el archivo descargado (le aparece en las notificaciones o en la carpeta "Descargas").</li>
+      <li>Le va a salir un mensaje que dice <b>"no se permite instalar apps desconocidas de esta fuente"</b>. Toque <b>Configuración</b>, active la opción <b>"Permitir de esta fuente"</b> y vuelva atrás.</li>
+      <li>Puede salirle otro aviso de <b>Play Protect</b> que dice "no se reconoce esta app". Toque <b>"Instalar de todas formas"</b>.</li>
+      <li>Abra la app y acepte los permisos que le pide: <b>ubicación, bluetooth y micrófono</b>. Sin ellos no puede buscar nada.</li>
+      <li>Toque el botón <b>"Empezar a buscar"</b>. Listo, ya está ayudando.</li>
+    </ol>
+    <p style="margin-top:.8rem;font-size:.85rem;color:var(--muted)">Para <b>buscar no necesita ninguna clave</b>. Solo si quiere ver el mapa completo del equipo le van a pedir la clave que da el coordinador.</p>
+  </div>
+
+  <div class="box">
+    <h2>🔒 Qué datos usa (y cuáles no)</h2>
+    <p><b>No lee sus mensajes, llamadas, fotos ni contactos.</b> Tampoco entra a los
+    aparatos de nadie. Solo escucha las señales que los celulares, relojes y audífonos
+    <b>emiten solos y en abierto</b>, igual que ver una placa de carro en la calle.</p>
+    <p>Si un aparato se llama "audífonos de Juan", <b>el nombre se borra
+    automáticamente</b> y solo queda la marca. Lo que se registra se elimina solo a
+    los 10 días.</p>
+    <p>La app manda su ubicación GPS <b>solo mientras usted la tiene activada</b>, para
+    que el equipo sepa desde dónde está buscando. Apáguela y deja de enviar.</p>
+  </div>
+
+  <div class="box libre">
+    <h2>🕊️ Gratis, siempre</h2>
+    <p><b>Este software es libre y de código abierto.</b> No se vende, no se cobra, no tiene publicidad y nunca se va a recaudar dinero con él.</p>
+    <p>Fue hecho con un solo fin: <b>ayuda humanitaria</b>. Cualquier persona, equipo de rescate o entidad puede usarlo, copiarlo, revisarlo y mejorarlo libremente.</p>
+  </div>
+
+  <a class="dl" href="/hope-sos-colombia.apk">⬇ Descargar la app (archivo .apk)</a>
+  <p class="fine">Gratis, sin registro y sin clave. La app ya viene lista para enviar lo que detecte al equipo de rescate.</p>
+
+  <footer>
+    Hecha sin librerías de terceros y con el código abierto para que cualquiera lo
+    revise antes de instalarla. <b style="color:var(--flag-y)">HOPE SOS COLOMBIA</b> — por ToRi 🟣🥷🏻.
+  </footer>
+</main>

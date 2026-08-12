@@ -1,0 +1,171 @@
+<title>HOPE SOS COLOMBIA — Convertí tu celular en baliza de rescate</title>
+<style>
+  :root {
+    --ground: #0B0B0C;
+    --surface: #17171B;
+    --line: #2C2C33;
+    --signal: #FF3B2F;
+    --amber: #FFB300;
+    --text: #F2F1EE;
+    --muted: #8E8E96;
+    --flag-y: #FCD116;
+    --flag-b: #003893;
+    --flag-r: #CE1126;
+    --flag-b-text: #5C8AFF;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Roboto Mono", Menlo, monospace;
+  }
+  /* ponytail: tema unico oscuro a proposito — pantalla OLED con bateria critica */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--text);
+    font-family: var(--sans); line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+
+  .brand {
+    display: flex; align-items: baseline; gap: .5rem;
+    margin-bottom: 1.25rem; padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand .mark {
+    font-size: 1.35rem; font-weight: 850; letter-spacing: -.01em; line-height: 1;
+  }
+  .brand .hope { color: var(--flag-y); }
+  .brand .sos { color: var(--flag-b-text); }
+  .brand .col { color: var(--flag-r); }
+  .brand .by {
+    margin-left: auto; font-size: .7rem; letter-spacing: .12em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  #flagBar {
+    height: 5px; margin-bottom: 1.25rem; border-radius: 2px;
+    background: linear-gradient(to bottom, var(--flag-y) 0 50%, var(--flag-b) 50% 75%, var(--flag-r) 75% 100%);
+  }
+  .flag {
+    display: inline-block; background: var(--signal); color: #fff;
+    font-size: .75rem; font-weight: 800; letter-spacing: .14em;
+    padding: .35rem .6rem; border-radius: 2px;
+  }
+  h1 {
+    font-size: clamp(2rem, 9vw, 3rem); line-height: 1.05; font-weight: 850;
+    letter-spacing: -.02em; text-wrap: balance; margin: .75rem 0 .5rem;
+  }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 2rem; text-wrap: balance; }
+
+  h2 {
+    font-size: .8rem; font-weight: 800; letter-spacing: .14em;
+    color: var(--amber); margin: 2.5rem 0 1rem; text-transform: uppercase;
+  }
+
+  ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+  li {
+    background: var(--surface); border: 1px solid var(--line);
+    border-left: 4px solid var(--signal); border-radius: 4px;
+    padding: 1rem 1.1rem; display: grid; grid-template-columns: 2rem 1fr; gap: .9rem;
+  }
+  .n {
+    font-family: var(--mono); font-size: 1.4rem; font-weight: 700;
+    color: var(--signal); line-height: 1.2;
+  }
+  li b { display: block; font-size: 1.1rem; margin-bottom: .2rem; }
+  li span { color: var(--muted); font-size: .95rem; }
+
+  .code {
+    background: #000; border: 1px solid var(--line); border-radius: 4px;
+    padding: 1.1rem; margin: 1rem 0; overflow-x: auto;
+    font-family: var(--mono); font-size: clamp(1.1rem, 5vw, 1.5rem);
+    font-weight: 700; color: var(--amber); text-align: center; white-space: nowrap;
+  }
+  .parts {
+    display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem;
+    font-size: .9rem; margin-top: 1rem;
+  }
+  .parts code { font-family: var(--mono); color: var(--amber); font-weight: 700; }
+  .parts span { color: var(--muted); }
+
+  .warn {
+    background: rgba(255,179,0,.08); border: 1px solid rgba(255,179,0,.35);
+    border-radius: 4px; padding: 1rem 1.1rem; margin: 1.25rem 0;
+    font-size: .95rem;
+  }
+  .warn b { color: var(--amber); }
+
+  hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
+  footer { color: var(--muted); font-size: .85rem; }
+  footer b { color: var(--text); }
+</style>
+
+<main>
+  <div class="brand">
+    <span class="mark"><span class="hope">HOPE</span> <span class="sos">SOS</span> <span class="col">COLOMBIA</span></span>
+    <span class="by">por ToRi 🟣🥷🏻</span>
+  </div>
+  <div id="flagBar"></div>
+  <span class="flag">EMERGENCIA · COLOMBIA</span>
+  <h1>Si quedás atrapado, tu celular puede gritar por vos.</h1>
+  <p class="lede">Sin instalar nada. Funciona en cualquier Android o iPhone. Toma veinte segundos.</p>
+
+  <h2>Hacelo ahora</h2>
+  <ol>
+    <li>
+      <span class="n">1</span>
+      <div>
+        <b>Abrí la zona WiFi</b>
+        <span>Android: Ajustes → Conexiones → Zona WiFi.<br>iPhone: Ajustes → General → Información → Nombre.</span>
+      </div>
+    </li>
+    <li>
+      <span class="n">2</span>
+      <div>
+        <b>Cambiá el nombre de la red</b>
+        <span>Escribí tu situación con el formato de abajo. Exacto, empezando con SOS.</span>
+      </div>
+    </li>
+    <li>
+      <span class="n">3</span>
+      <div>
+        <b>Encendela y dejala prendida</b>
+        <span>No hace falta que tenga internet ni señal. El nombre se emite igual.</span>
+      </div>
+    </li>
+  </ol>
+
+  <h2>El formato del nombre</h2>
+  <div class="code">SOS-JUAN-3PERS-HERIDO</div>
+  <div class="parts">
+    <code>SOS</code><span>siempre primero, así los rescatistas lo encuentran</span>
+    <code>JUAN</code><span>tu nombre o apellido</span>
+    <code>3PERS</code><span>cuántas personas están con vos</span>
+    <code>HERIDO</code><span>o BIEN, o ATRAPADO, o SINAIRE</span>
+  </div>
+
+  <div class="warn">
+    <b>La batería es tu reloj.</b> La zona WiFi consume rápido. Poné el brillo al mínimo,
+    activá ahorro de energía y cerrá todo lo demás. Si tenés menos del 20%, prendé la zona
+    diez minutos por hora en vez de dejarla continua.
+  </div>
+
+  <h2>Si estás buscando</h2>
+  <p>Abrí la lista de redes WiFi de tu celular y caminá el sector despacio.
+  Cualquier red que empiece con <code style="font-family:var(--mono);color:var(--amber)">SOS-</code>
+  es una persona. Acercate: la barra de señal sube cuando estás más cerca.</p>
+
+  <div class="warn">
+    <b>Esto no reemplaza a nadie.</b> Es un apoyo a los perros de búsqueda, los detectores
+    acústicos y los bomberos. Que no aparezca una red no significa que no haya nadie abajo.
+    Reportá siempre la ubicación a Bomberos, Cruz Roja o la UNGRD. No excaves por tu cuenta.
+  </div>
+
+  <hr>
+  <footer>
+    <b>Comparta esta página.</b> Sirve antes del derrumbe, no después: entre más gente
+    sepa el formato, más rápido se encuentra a quien queda abajo.
+    <br><br>
+    🕊️ <b>Software libre y gratuito.</b> No se comercializa, no se cobra y no se recauda
+    dinero con esta herramienta. Hecha únicamente con fines de <b>ayuda humanitaria</b>.
+    <br><br>
+    <b style="color:var(--amber)">HOPE SOS COLOMBIA</b> — una herramienta abierta de ayuda ciudadana, por ToRi 🟣🥷🏻.
+  </footer>
+</main>

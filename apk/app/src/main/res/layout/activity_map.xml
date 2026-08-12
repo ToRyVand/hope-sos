@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ground">
+
+    <WebView
+        android:id="@+id/web"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- volver al radar sin depender del boton atras del sistema: en campo, con guantes
+         y apuro, un boton grande y visible es mas confiable que un gesto -->
+    <Button
+        android:id="@+id/backToRadarBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="16dp"
+        android:textSize="14sp"
+        android:text="◀ Volver al radar" />
+</FrameLayout>

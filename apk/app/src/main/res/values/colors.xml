@@ -1,0 +1,14 @@
+<resources>
+    <!-- paleta tomada del logo: azul petroleo de fondo, cian del radar, naranja del SOS -->
+    <color name="ground">#0E2129</color>
+    <color name="surface">#16303B</color>
+    <color name="line">#24505E</color>
+    <color name="text">#F2F1EE</color>
+    <color name="muted">#8FA9B4</color>
+    <color name="cyan">#2FE0DA</color>
+    <color name="sosOrange">#F4551E</color>
+    <color name="flagYellow">#FCD116</color>
+    <color name="flagBlueText">#5C8AFF</color>
+    <color name="flagRed">#CE1126</color>
+    <color name="ok">#33D17A</color>
+</resources>

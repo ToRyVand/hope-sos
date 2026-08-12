@@ -1,0 +1,1256 @@
+<title>HOPE SOS COLOMBIA — Radar en vivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/lib/leaflet.css">
+<script src="/lib/leaflet.js"></script>
+<style>
+  :root{
+    --ground:#0B0B0C; --surface:#141418; --line:#2A2A31;
+    --signal:#FF3B2F; --amber:#FFB300; --cyan:#3BC9FF;
+    --text:#F2F1EE; --muted:#8B8B93;
+    --flag-y:#FCD116; --flag-b:#003893; --flag-r:#CE1126;
+    --flag-b-text:#5C8AFF;   /* azul oficial es muy oscuro para texto sobre fondo negro */
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono","Roboto Mono",Menlo,monospace;
+  }
+  /* ponytail: tema unico oscuro a proposito — radar de campo, alto contraste */
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--ground);color:var(--text);font-family:var(--sans);
+    height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  /* franja de marca: bandera de Colombia comprimida, identidad sin tocar la paleta operativa */
+  #flagBar{height:5px;background:linear-gradient(to bottom,
+    var(--flag-y) 0 50%, var(--flag-b) 50% 75%, var(--flag-r) 75% 100%)}
+  .mark{font-weight:850;letter-spacing:-.01em}
+  .mark .h{color:var(--flag-y)} .mark .s{color:var(--flag-b-text)} .mark .c{color:var(--flag-r)}
+  .live{font-size:.7rem;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+  .by{margin-left:auto;font-size:.65rem;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+  .dot{width:.5rem;height:.5rem;border-radius:50%;background:var(--muted);display:inline-block}
+  .dot.ok{background:#33d17a} .dot.err{background:var(--signal)}
+
+  .disclaimer{background:rgba(255,179,0,.09);border-bottom:1px solid rgba(255,179,0,.3);
+    color:#e9c46a;font-size:.72rem;padding:.4rem .9rem;text-align:center}
+  .disclaimer .libre{color:#4CFF8A;display:inline-block;margin-left:.4rem}
+  /* banner de descarga de la app: SOLO mobile (en desktop la app no sirve de nada) */
+  #apkBanner{display:none;align-items:center;gap:.6rem;padding:.7rem .9rem;text-decoration:none;
+    background:linear-gradient(90deg,rgba(76,255,138,.16),rgba(76,255,138,.06));
+    border-bottom:1px solid rgba(76,255,138,.45);color:var(--text)}
+  #apkBanner .ab-ico{font-size:1.6rem;flex:none}
+  #apkBanner .ab-txt{flex:1;font-size:.74rem;line-height:1.35;color:var(--muted)}
+  #apkBanner .ab-txt b{color:#4CFF8A;font-size:.86rem}
+  #apkBanner .ab-go{flex:none;background:#4CFF8A;color:#000;font-weight:800;font-size:.76rem;
+    padding:.45rem .7rem;border-radius:6px;white-space:nowrap}
+
+  .bar{display:flex;gap:.5rem;align-items:center;padding:.5rem .9rem;
+    border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:.8rem}
+  .bar button{background:var(--surface);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:.4rem .7rem;font:inherit;cursor:pointer}
+  .bar button.on{border-color:var(--amber);color:var(--amber)}
+  .bar button:disabled{opacity:.4;cursor:not-allowed}
+  .bar label{color:var(--muted);display:flex;align-items:center;gap:.35rem}
+  .bar input[type=range]{accent-color:var(--amber)}
+  .bar a{color:var(--cyan);text-decoration:none;border:1px solid var(--line);
+    border-radius:5px;padding:.4rem .7rem}
+
+  main{flex:1;display:flex;min-height:0}
+  #mapWrap{flex:1;position:relative;min-width:0}
+  #map{position:absolute;inset:0;background:#050506}
+  /* radar DIBUJADO ENCIMA del mapa: canvas transparente, no bloquea pan/zoom.
+     OJO: canvas es elemento reemplazado => width:auto usa su tamaño intrínseco
+     (300x150) e ignora los offsets; por eso width/height 100% explicitos */
+  #radar{position:absolute;inset:0;width:100%;height:100%;z-index:500;pointer-events:none;background:transparent}
+  #mapHint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:900;
+    background:rgba(5,5,6,.85);border:1px solid var(--line);border-radius:8px;padding:1rem;
+    font-size:.8rem;color:var(--muted);text-align:center;pointer-events:none;max-width:22rem}
+  #mapHint.hide{display:none}
+  /* ---- leyenda: siempre visible, colapsable, no bloquea el mapa ---- */
+  #legend{position:absolute;left:.6rem;bottom:.6rem;z-index:900;max-width:15rem}
+  #legendToggle{background:rgba(5,5,6,.85);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;padding:.4rem .6rem;font:inherit;font-size:.72rem;cursor:pointer}
+  #legendBody{display:none;background:rgba(5,5,6,.92);border:1px solid var(--line);border-radius:8px;
+    margin-top:.35rem;padding:.55rem .65rem;font-size:.7rem;color:var(--muted)}
+  #legendBody.open{display:block}
+  .lgRow{display:flex;align-items:center;gap:.5rem;padding:.2rem 0}
+  .lgTags{gap:.3rem;flex-wrap:wrap;padding-top:.35rem;border-top:1px solid var(--line);margin-top:.3rem}
+  .lgTri{width:0;height:0;flex:none;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #fff}
+  .lgDot{width:9px;height:9px;flex:none;border-radius:50%;background:#33d17a}
+  .lgCross{width:11px;height:11px;flex:none;border:2px solid #33d17a}
+  .lgPin{width:9px;height:9px;flex:none;background:#FFB300;clip-path:polygon(50% 0,100% 60%,50% 100%,0 60%)}
+  .lgDash{width:14px;height:14px;flex:none;border:1.5px dashed var(--muted);border-radius:50%}
+  .lgRing{width:14px;height:14px;flex:none;border:2px solid var(--cyan);border-radius:50%}
+  .lgDiamond{width:9px;height:9px;flex:none;background:var(--cyan);transform:rotate(45deg)}
+  .lgZone{width:14px;height:10px;flex:none;border:2px solid var(--amber);background:rgba(255,179,0,.15)}
+  .lgPulse{width:13px;height:13px;flex:none;border-radius:50%;border:2px solid var(--signal)}
+  .lgHeat{width:14px;height:14px;flex:none;border-radius:50%;
+    background:radial-gradient(circle,rgba(59,201,255,.75),rgba(59,201,255,0))}
+  .lgCaps{margin-top:.5rem;padding-top:.4rem;border-top:1px solid var(--line);font-size:.65rem;line-height:1.5}
+  .lgCaps code{background:var(--ground);border-radius:3px;padding:0 .25rem}
+  /* ---- perimetro del derrumbe: toolbar de dibujo + badge de candidatos prioritarios ---- */
+  #zoneToolbar{display:none;position:absolute;top:.6rem;left:50%;transform:translateX(-50%);z-index:950;
+    background:rgba(5,5,6,.92);border:1px solid var(--amber);border-radius:8px;
+    padding:.5rem .7rem;font-size:.72rem;color:var(--text);align-items:center;gap:.5rem}
+  #zoneToolbar.on{display:flex}
+  #zoneToolbar button{background:var(--surface);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:.3rem .55rem;font:inherit;font-size:.7rem;cursor:pointer}
+  #map.drawing{cursor:crosshair}
+  #zoneBadge{display:none;position:absolute;top:.6rem;left:50%;transform:translateX(-50%);z-index:800;
+    background:rgba(255,59,47,.15);border:1px solid var(--signal);color:#ffb3ad;border-radius:8px;
+    padding:.35rem .7rem;font-size:.72rem;font-weight:700}
+  #zoneBadge.show{display:block}
+  #zoneBtn.on{border-color:var(--amber);color:var(--amber)}
+  #heatBtn.on{border-color:var(--cyan);color:var(--cyan)}
+  /* "ir a mi ubicacion": en campo es facil perderse en el mapa. z-index alto por lo
+     mismo que el chatFab -- los panes de Leaflet llegan a 800 y taparian el boton. */
+  #meBtn{position:absolute;right:.6rem;bottom:5rem;z-index:1200;width:2.8rem;height:2.8rem;
+    border-radius:50%;border:1px solid var(--line);background:rgba(5,5,6,.9);color:var(--text);
+    font-size:1.1rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  #meBtn.on{border-color:#33d17a;color:#33d17a}
+  /* panel de ciudades: con varias afectadas a la vez hay que ver donde esta cada
+     equipo y poder saltar de una a otra sin buscar a mano en el mapa */
+  #ciudadPanel{display:none;position:absolute;top:.6rem;right:.6rem;z-index:1200;width:15rem;
+    max-height:70%;overflow-y:auto;background:rgba(5,5,6,.94);border:1px solid var(--line);
+    border-radius:8px;padding:.5rem .6rem;font-size:.72rem}
+  #ciudadPanel.on{display:block}
+  .cpHead{display:flex;align-items:center;margin-bottom:.4rem}
+  .cpHead b{color:var(--amber);font-size:.75rem}
+  #cpClose{margin-left:auto;background:transparent;border:none;color:var(--muted);
+    font-size:.9rem;cursor:pointer;padding:0 .2rem}
+  .cpRow{display:flex;align-items:center;gap:.4rem;padding:.35rem 0;cursor:pointer;
+    border-bottom:1px solid var(--line)}
+  .cpRow:hover{color:var(--amber)}
+  .cpRow:last-child{border-bottom:none}
+  .cpName{flex:1}
+  .cpPrio{color:var(--signal);font-weight:800}
+  .cpNum{font-family:var(--mono);color:var(--muted);font-size:.68rem;white-space:nowrap}
+  #ciudadBtn.on{border-color:var(--amber);color:var(--amber)}
+  /* ---- marcas: pines y avisos que pone la gente. En urgencia tiene que ser
+     2 toques: elegir que es, y donde. Nada de formularios largos. ---- */
+  #marcarBtn.on{border-color:#4CFF8A;color:#4CFF8A}
+  #marcarBar{display:none;position:absolute;top:.6rem;left:50%;transform:translateX(-50%);
+    z-index:1300;background:rgba(5,5,6,.94);border:1px solid #4CFF8A;border-radius:8px;
+    padding:.5rem .7rem;font-size:.75rem;color:var(--text);align-items:center;gap:.6rem}
+  #marcarBar.on{display:flex}
+  #marcarBar button{background:var(--surface);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:.3rem .5rem;font:inherit;font-size:.7rem;cursor:pointer}
+  #marcaOverlay{display:none;position:fixed;inset:0;z-index:1400;background:rgba(5,5,6,.75);
+    align-items:center;justify-content:center;padding:1rem}
+  #marcaOverlay.open{display:flex}
+  .moCard{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+    width:100%;max-width:24rem;padding:1rem}
+  .moCard h2{font-size:.85rem;color:var(--amber);margin-bottom:.7rem}
+  #moTipos{display:grid;grid-template-columns:repeat(2,1fr);gap:.4rem;margin-bottom:.7rem}
+  .moTipo{display:flex;align-items:center;gap:.4rem;background:var(--ground);
+    border:1px solid var(--line);border-radius:6px;padding:.5rem .5rem;font-size:.75rem;
+    color:var(--text);cursor:pointer;text-align:left}
+  .moTipo.sel{border-color:#4CFF8A;background:rgba(76,255,138,.12)}
+  .moTipo span{font-size:1.1rem}
+  #moTexto{width:100%;background:var(--ground);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;padding:.5rem;font:inherit;font-size:.78rem;margin-bottom:.5rem}
+  .moArea{display:flex;align-items:center;gap:.4rem;font-size:.72rem;color:var(--muted);
+    margin-bottom:.8rem;cursor:pointer}
+  .moBtns{display:flex;gap:.5rem}
+  .moBtns button{flex:1;border-radius:6px;padding:.55rem;font:inherit;font-size:.8rem;cursor:pointer;
+    background:var(--surface);color:var(--text);border:1px solid var(--line)}
+  #moOk{background:#4CFF8A;color:#000;font-weight:800;border-color:#4CFF8A}
+  /* ---- modo oscuro del mapa: filtro sobre los tiles OSM (mismo proveedor, sin deps nuevas) ---- */
+  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
+  .leaflet-control-attribution{background:rgba(5,5,6,.72)!important;color:var(--muted)!important;font-size:.6rem}
+  .leaflet-control-attribution a{color:var(--cyan)!important}
+  .leaflet-bar a{background:var(--surface);color:var(--text);border-bottom:1px solid var(--line)}
+  .leaflet-bar a:hover{background:var(--surface)}
+  .leaflet-bar a.leaflet-disabled{color:var(--muted)}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--text);
+    border:1px solid var(--line);box-shadow:0 2px 12px rgba(0,0,0,.5)}
+  .leaflet-popup-content{margin:.6rem .8rem;font-family:var(--sans);font-size:.76rem;line-height:1.35}
+  .leaflet-popup-content b{color:var(--amber)}
+  .leaflet-container a.leaflet-popup-close-button{color:var(--muted);top:2px;right:4px}
+  aside{width:19rem;border-left:1px solid var(--line);overflow-y:auto;padding:.6rem;
+    font-size:.8rem;background:var(--surface)}
+  aside h2{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--muted);margin:.3rem 0 .5rem}
+  .row{display:grid;grid-template-columns:1fr auto;gap:.2rem .5rem;padding:.4rem 0;
+    border-bottom:1px solid var(--line)}
+  .row .mac{font-family:var(--mono);font-size:.72rem}
+  .row .rssi{font-family:var(--mono);text-align:right}
+  .row .meta{grid-column:1/3;color:var(--muted);font-size:.7rem}
+  .tag{display:inline-block;font-size:.6rem;font-weight:800;padding:.05rem .35rem;
+    border-radius:3px;letter-spacing:.05em;vertical-align:middle}
+  .t-tap{background:#4CFF8A;color:#000}
+  .t-sos{background:var(--signal);color:#fff}
+  .t-wear{background:var(--amber);color:#000}
+  .t-phone{background:var(--cyan);color:#000}
+  .t-other{background:var(--line);color:var(--text)}
+  .tabs{display:flex;gap:.3rem;margin-bottom:.5rem}
+  .tabs button{flex:1;background:transparent;color:var(--muted);border:1px solid var(--line);
+    border-radius:5px;padding:.3rem;font:inherit;font-size:.7rem;cursor:pointer}
+  .tabs button.on{border-color:var(--amber);color:var(--amber)}
+
+  #list,#guide{display:none}
+  #chat{display:none;flex-direction:column;height:100%}
+  #list.on,#guide.on{display:block}
+  #chat.on,#chat.fab{display:flex}
+
+  .chatHead{display:flex;align-items:center;margin-bottom:.4rem}
+  #chatClose{display:none;margin-left:auto;background:transparent;color:var(--muted);
+    border:none;font-size:1rem;cursor:pointer;padding:.2rem .4rem}
+  #chatList{flex:1;overflow-y:auto;font-size:.75rem;min-height:0}
+  .cmsg{border-bottom:1px solid var(--line);padding:.4rem 0}
+  .cmsg .who{color:var(--muted);font-size:.65rem}
+  .cmsg .txt{color:var(--text);word-break:break-word;white-space:pre-wrap}
+  .cmsg .pin{color:#7fdca9}
+  .chips{display:flex;gap:.3rem;margin-top:.4rem;flex-wrap:wrap}
+  .chips button{font-size:.65rem;padding:.2rem .4rem}
+  #chatInput{display:flex;gap:.3rem;margin-top:.4rem}
+  #chatInput input{flex:1;min-width:0;background:var(--ground);color:var(--text);
+    border:1px solid var(--line);border-radius:5px;padding:.4rem;font:inherit;font-size:.8rem}
+  #chatInput button{background:var(--surface);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:.4rem .6rem;font:inherit;font-size:.8rem;cursor:pointer}
+  #chatInput button:hover{border-color:var(--amber);color:var(--amber)}
+
+  #guide{font-size:.72rem;color:var(--muted)}
+  #guide h3{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:.6rem 0 .3rem}
+  #guide a{color:var(--cyan)}
+  #guide ol{margin-left:1rem}
+  #guide li{margin:.2rem 0}
+  /* instrucciones: pasos numerados en vez de parrafos. En campo nadie lee un muro
+     de texto -- se escanea con la vista y se ejecuta. */
+  .paso{display:flex;gap:.55rem;align-items:flex-start;padding:.45rem 0;
+    border-bottom:1px solid var(--line);color:var(--muted);font-size:.72rem;line-height:1.4}
+  .paso b{color:var(--text);font-size:.78rem}
+  .pn{flex:none;width:1.35rem;height:1.35rem;border-radius:50%;background:var(--amber);
+    color:#000;font-weight:800;font-size:.72rem;display:flex;align-items:center;justify-content:center}
+  .gAviso{margin:.7rem 0;padding:.5rem .6rem;background:rgba(255,59,47,.12);
+    border-left:3px solid var(--signal);border-radius:4px;font-size:.7rem;color:#ffb3ad}
+  .gTel{display:flex;flex-wrap:wrap;gap:.3rem}
+  .gTel a{background:var(--ground);border:1px solid var(--line);border-radius:5px;
+    padding:.3rem .45rem;font-size:.68rem;text-decoration:none;white-space:nowrap}
+
+  /* BUG (corregido): el mapa de Leaflet se dibujaba ENCIMA del FAB e interceptaba los
+     toques -- el boton se veia pero no respondia. Leaflet crea su propio contexto de
+     apilamiento con panes de z-index alto (hasta 800); 1001 no alcanzaba porque `main`
+     no tenia position y el FAB no competia en el mismo contexto. isolation + z-index
+     por encima de todo lo de Leaflet lo resuelve. */
+  #chatFab{display:none;position:fixed;right:1rem;bottom:1rem;z-index:2000;isolation:isolate;
+    background:var(--amber);
+    color:#000;border:none;border-radius:50%;width:3.2rem;height:3.2rem;font-size:1.2rem;
+    cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+
+  #entOverlay{display:none;position:fixed;inset:0;z-index:1100;background:rgba(5,5,6,.72);
+    align-items:center;justify-content:center;padding:1rem}
+  #entOverlay.open{display:flex}
+  .entCard{background:var(--surface);border:1px solid var(--line);border-radius:10px;
+    max-width:26rem;width:100%;padding:1rem;max-height:90vh;overflow-y:auto}
+  .entCard h2{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin-bottom:.6rem}
+  .ent{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+  .ent:last-of-type{border-bottom:none}
+  .ent .name{font-size:.82rem}
+  .ent .role{font-size:.65rem;color:var(--muted)}
+  .ent a{background:var(--ground);border:1px solid var(--line);color:var(--cyan);border-radius:5px;
+    padding:.35rem .6rem;font-size:.8rem;text-decoration:none;white-space:nowrap;font-weight:700}
+  .ent a:hover{border-color:var(--cyan)}
+  .entNote{font-size:.65rem;color:var(--muted);margin:.7rem 0}
+  #entClose{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:.5rem;font:inherit;font-size:.8rem;cursor:pointer}
+  #entClose:hover{border-color:var(--amber);color:var(--amber)}
+
+  @media(max-width:640px){
+    /* BUG (corregido): `aside{display:none}` ocultaba el panel entero, y el chat vive
+       DENTRO del aside -- un hijo no puede verse si el padre esta en display:none, asi
+       que el FAB no abria nada. Se oculta el contenido del aside pero se deja el aside
+       como contenedor posicionable para que #chat.fab (position:fixed) pueda mostrarse. */
+    aside{width:0;padding:0;border:none;overflow:visible;background:transparent}
+    aside > *:not(#chat){display:none}
+    #chatFab{display:block}
+    /* pantalla completa con flex vertical explicito: el header y el input NO se
+       encogen (flex:none) y la lista se queda con el resto y scrollea (flex:1 +
+       min-height:0). Sin esto la lista se desbordaba y tapaba el boton Enviar. */
+    #chat.fab{position:fixed;inset:0;z-index:2001;background:var(--ground);padding:.8rem;
+      display:flex;flex-direction:column;height:100vh}
+    #chat.fab .chatHead,#chat.fab .chips,#chat.fab #chatInput{flex:none}
+    #chat.fab #chatList{flex:1;min-height:0;overflow-y:auto}
+    #chatClose{font-size:1.5rem;padding:.3rem .6rem;color:var(--text)}   /* area de toque util */
+    #chatClose{display:block}
+    /* la barra de botones + la leyenda abierta se comian toda la pantalla antes de
+       llegar al mapa -- convertir la barra en una fila unica scrolleable y arrancar
+       la leyenda cerrada soluciona el 90% del problema sin tocar nada mas */
+    .bar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:.5rem}
+    .bar button,.bar label,.bar a{flex:none;white-space:nowrap}
+    #bleBtn{display:none}   /* redundante en mobile: ya esta el link a la app real */
+    #apkBanner{display:flex}
+    #apkLink{display:none}  /* el banner de arriba lo reemplaza, no repetir el mismo link */
+    .disclaimer{font-size:.65rem;padding:.35rem .6rem}
+    #legendBody{max-height:45vh;overflow-y:auto}
+  }
+</style>
+
+<header>
+  <span class="mark"><span class="h">HOPE</span> <span class="s">SOS</span> <span class="c">COLOMBIA</span></span>
+  <span class="live">Mapa + radar en vivo</span>
+  <span class="by"><span id="dot" class="dot"></span> <span id="status">conectando…</span> · por ToRi 🟣🥷🏻</span>
+</header>
+<div id="flagBar"></div>
+
+<div class="disclaimer">
+  Reduce el área de búsqueda — <b>no confirma vida</b>. Cada punto es un aparato, no una persona.
+  Apoyo a perros y detectores acústicos. Coordine con Bomberos · Cruz Roja · UNGRD.
+  <span class="libre">🕊️ Software libre y gratuito — sin fines comerciales, solo ayuda humanitaria.</span>
+</div>
+
+<!-- solo mobile: la app es la forma util de aportar desde un celular (el navegador
+     solo comparte GPS, no detecta nada). Va arriba de todo para que se vea al abrir. -->
+<a id="apkBanner" href="#">
+  <span class="ab-ico">📲</span>
+  <span class="ab-txt"><b>Descargue la app</b><br>Su celular detecta relojes, redes de auxilio y golpes. Gratis.</span>
+  <span class="ab-go">Instalar ›</span>
+</a>
+
+<div class="bar">
+  <button id="geoBtn">📡 Aportar mi ubicación</button>
+  <button id="bleBtn" disabled>📡 Sensor BLE (app Android)</button>
+  <button id="entBtn">📞 Entidades</button>
+  <button id="marcarBtn">📌 Marcar en el mapa</button>
+  <button id="ciudadBtn">🏙️ Zonas activas</button>
+  <button id="zoneBtn">🗺️ Perímetro del derrumbe</button>
+  <button id="heatBtn" title="Pinta el mapa mostrando dónde es más probable que esté cada señal detectada. Útil cuando varios equipos detectan lo mismo: donde se cruzan las manchas, ahí está.">🌡️ Zonas probables</button>
+  <button id="labelBtn">✏️ Mi nombre</button>
+  <label>Atenuación
+    <input id="nSlider" type="range" min="2" max="4" step="0.1" value="3">
+    <span id="nVal" class="mono">3.0</span>
+  </label>
+  <a id="apkLink" href="/hope-sos-colombia.apk">⬇ App Android</a>
+</div>
+
+<main>
+  <div id="mapWrap">
+    <div id="map"></div>
+    <canvas id="radar"></canvas>
+    <div id="mapHint">Esperando posición GPS de los nodos…<br>¿Está en el terreno? Toque "📡 Aportar mi ubicación".</div>
+    <div id="zoneToolbar">
+      <span>Toque el mapa para marcar las esquinas del perímetro (mínimo 3)</span>
+      <button id="zoneSave">✅ Guardar</button>
+      <button id="zoneClear">🗑️ Borrar</button>
+      <button id="zoneCancel">✕ Cancelar</button>
+    </div>
+    <div id="zoneBadge"></div>
+    <button id="meBtn" title="Centrar el mapa donde estoy">🎯</button>
+    <div id="marcarBar">
+      <span>Toque el mapa donde quiere marcar</span>
+      <button id="marcarCancel">✕ Cancelar</button>
+    </div>
+    <div id="marcaOverlay">
+      <div class="moCard">
+        <h2>¿Qué hay en este punto?</h2>
+        <div id="moTipos"></div>
+        <input id="moTexto" maxlength="200" placeholder="Detalle (opcional): ej. 3 personas, olor a gas…">
+        <label class="moArea"><input type="checkbox" id="moEsArea"> Marcar un área (no solo un punto)</label>
+        <div class="moBtns">
+          <button id="moCancel">Cancelar</button>
+          <button id="moOk">Poner marca</button>
+        </div>
+      </div>
+    </div>
+    <div id="ciudadPanel">
+      <div class="cpHead"><b>Zonas activas</b><button id="cpClose">✕</button></div>
+      <div id="cpList"></div>
+    </div>
+    <div id="legend">
+      <button id="legendToggle" aria-expanded="true">🔎 Referencia</button>
+      <div id="legendBody" class="open">
+        <div class="lgRow"><i class="lgTri"></i> Nodo sniffer (laptop con radio)</div>
+        <div class="lgRow"><i class="lgDot"></i> Testigo GPS (celular aportando ubicación)</div>
+        <div class="lgRow"><i class="lgCross"></i> Vos (tu posición)</div>
+        <div class="lgRow"><i class="lgPin"></i> Mensaje del chat con ubicación</div>
+        <div class="lgRow"><i class="lgDash"></i> Círculo punteado = precisión GPS</div>
+        <div class="lgRow"><i class="lgRing"></i> Anillo = rango estimado por señal</div>
+        <div class="lgRow"><i class="lgDiamond"></i> Diamante = posición triangulada (≥3 nodos)</div>
+        <div class="lgRow"><i class="lgZone"></i> Polígono ámbar = perímetro del derrumbe</div>
+        <div class="lgRow"><i class="lgPulse"></i> Pulso rojo = candidato prioritario (quieto adentro del perímetro)</div>
+        <div class="lgRow"><i class="lgHeat"></i> Manchas de color (botón 🌡️) = dónde es más probable que esté cada señal. Donde se cruzan varias, ahí está.</div>
+        <div class="lgRow lgTags">
+          <span class="tag t-tap">GOLPETEO</span><span class="tag t-sos">SOS</span><span class="tag t-wear">WEARABLE</span>
+          <span class="tag t-phone">TELÉFONO</span><span class="tag t-other">OTRO</span>
+        </div>
+        <div class="lgRow" style="font-size:.65rem;color:var(--muted)">GOLPETEO = patrón rítmico detectado por micrófono (experimental, puede ser ruido — no es confirmación)</div>
+        <div class="lgCaps">
+          <b>Marcas del equipo</b> (📌 Marcar en el mapa):<br>
+          🆘 auxilio · ⛏️ excavar · 🚑 herido · ⚠️ peligro<br>
+          💧 agua/refugio · 🚧 vía bloqueada · ✅ despejado · 📢 aviso<br>
+          Toque una marca para ver el detalle o darla por resuelta.
+        </div>
+        <div class="lgCaps">
+          <b>Qué ve cada tipo de nodo</b> (clic en un nodo del mapa para ver el detalle):<br>
+          Laptop (<code>rescate.py</code>): teléfonos buscando red + wearables + GPS.<br>
+          App Android: wearables + balizas SOS (WiFi) + GPS — <u>no</u> teléfonos.<br>
+          Testigo (navegador): solo GPS, sin detección.
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <div class="tabs">
+      <button data-panel="list" class="on">Detecciones</button>
+      <button data-panel="chat">Chat</button>
+      <button data-panel="guide">Cómo usar</button>
+    </div>
+    <div id="list" class="on"></div>
+    <div id="guide">
+      <div class="paso"><span class="pn">1</span><div><b>Apague su WiFi</b><br>Es la causa #1 de falsas alarmas.</div></div>
+      <div class="paso"><span class="pn">2</span><div><b>Toque 📡 Aportar mi ubicación</b><br>Para que el equipo lo vea en el mapa.</div></div>
+      <div class="paso"><span class="pn">3</span><div><b>Camine despacio</b><br>Un paso cada 2 segundos, mirando el mapa.</div></div>
+      <div class="paso"><span class="pn">4</span><div><b>Siga la señal más fuerte</b><br>Acérquese hasta que el círculo sea más chico.</div></div>
+      <div class="paso"><span class="pn">5</span><div><b>Confirme desde 3 lados</b><br>Donde se cruzan las 3 → ahí se excava.</div></div>
+      <div class="paso"><span class="pn">6</span><div><b>Avise por el chat 💬</b><br>Reporte coordenadas, no conclusiones.</div></div>
+      <div class="paso"><span class="pn">+</span><div><b>Botón 🌡️ Zonas probables</b><br>Pinta dónde puede estar cada señal. Donde se cruzan las manchas de varios equipos, ahí está.</div></div>
+
+      <div class="gAviso">⚠️ Detecta <b>aparatos</b>, no personas. Que no aparezca nada <b>NO</b> quiere decir que no haya nadie.</div>
+
+      <h3>Llamar</h3>
+      <p class="gTel"><a href="tel:123">123 Emergencias</a> <a href="tel:119">119 Bomberos</a>
+      <a href="tel:132">132 Cruz Roja</a> <a href="tel:144">144 Defensa Civil</a></p>
+      <h3>🔒 Privacidad</h3>
+      <p>Se detectan señales que los aparatos <b>emiten en abierto por diseño</b> (como
+      ver una placa en la calle). <b>No se leen mensajes, llamadas ni contenido.</b>
+      Los nombres propios de los aparatos ("de Juan") <b>se borran automáticamente</b>:
+      solo queda la marca. El historial se elimina solo a los 10 días.</p>
+      <p>Al terminar la operación, <b>borre los registros</b>. Úselo solo para búsqueda
+      y rescate, coordinado con las autoridades.</p>
+      <h3>🕊️ Software libre</h3>
+      <p>Herramienta <b>de código abierto y uso libre</b>. No se comercializa, no se cobra
+      y no se recauda dinero con ella. Hecha únicamente con fines de <b>ayuda humanitaria</b>.</p>
+    </div>
+    <div id="chat">
+      <div class="chatHead"><strong>Chat de terreno</strong><button id="chatClose">✕</button></div>
+      <div id="chatList"><p style="color:var(--muted)">Cargando…</p></div>
+      <div class="chips">
+        <button data-chip="[SEÑAL] ">📍 señal</button>
+        <button data-chip="[HERIDO] ">🚨 herido</button>
+        <button data-chip="[AGUA] ">💧 agua</button>
+        <button data-chip="[REFUGIO] ">⛑ refugio</button>
+      </div>
+      <div id="chatInput">
+        <input id="chatText" maxlength="500" placeholder="Info del terreno… (se adjunta su GPS si lo está compartiendo)">
+        <button id="chatSend">Enviar</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<button id="chatFab">💬</button>
+
+<div id="entOverlay">
+  <div class="entCard">
+    <h2>Entidades de apoyo y riesgo</h2>
+    <div class="ent"><div><div class="name">Línea única de emergencias</div><div class="role">Policía · Bomberos · Ambulancia</div></div><a href="tel:123">123</a></div>
+    <div class="ent"><div><div class="name">Bomberos</div><div class="role">Incendio · rescate en estructuras</div></div><a href="tel:119">119</a></div>
+    <div class="ent"><div><div class="name">Cruz Roja</div><div class="role">Atención médica · primeros auxilios</div></div><a href="tel:132">132</a></div>
+    <div class="ent"><div><div class="name">Defensa Civil</div><div class="role">Búsqueda y rescate · gestión del riesgo</div></div><a href="tel:144">144</a></div>
+    <div class="ent"><div><div class="name">Policía Nacional</div><div class="role">Seguridad · orden público</div></div><a href="tel:112">112</a></div>
+    <div class="ent"><div><div class="name">UNGRD</div><div class="role">Gestión del riesgo de desastres</div></div><a href="tel:018000113525">01 8000 113525</a></div>
+    <p class="entNote">Números nacionales de Colombia. Verificá los locales de tu zona al inicio de la operación.</p>
+    <button id="entClose">Cerrar</button>
+  </div>
+</div>
+
+<script>
+const KEY = new URLSearchParams(location.search).get("key") || "";
+const cv = document.getElementById("radar"), ctx = cv.getContext("2d");
+const TX = -45;                 // dBm a 1 m (aprox celular)
+let N = 3.0;                    // exponente de atenuacion (tunable en campo)
+let feed = {nodes:[]}, viewer = null;
+let zone = {points:[]}, zonePts = [], drawingZone = false;
+const dwellHist = {};           // mac -> {lat,lon,since}: hace cuanto esta "quieto" ahi
+const STATIONARY_MS = 90000;    // 90s sin moverse mas de ~8m -> candidato prioritario
+
+// ---- modelo fisico: RSSI -> distancia aprox (log-distance path loss) ----
+function dist(rssi){ return Math.min(100, Math.max(1, Math.pow(10,(TX-rssi)/(10*N)))); }
+
+// ---- multilateracion: misma MAC vista por >=3 nodos con GPS -> posicion estimada ----
+// Gauss-Newton en metros locales, minimiza sum(||p-ci||-ri)^2 (LS sobre distancias).
+// err = RMS residual: incertidumbre honesta del RSSI (no promete precision que no hay).
+function triangulate(obs){
+  if(obs.length < 3) return null;
+  let lat0=0, lon0=0;
+  for(const o of obs){ lat0+=o.lat; lon0+=o.lon; }
+  lat0/=obs.length; lon0/=obs.length;
+  const mp = 111320 * Math.cos(lat0*Math.PI/180);
+  const cs = obs.map(o=>({x:(o.lon-lon0)*mp, y:(o.lat-lat0)*111320, r:dist(o.rssi)}));
+  let px=0, py=0;
+  for(const c of cs){ px+=c.x; py+=c.y; }
+  px/=cs.length; py/=cs.length;
+  for(let it=0; it<12; it++){
+    let jtj00=0, jtj01=0, jtj11=0, jtf0=0, jtf1=0;
+    for(const c of cs){
+      const dx=px-c.x, dy=py-c.y, d=Math.hypot(dx,dy)||1e-6;
+      const f = d - c.r, jx = dx/d, jy = dy/d;
+      jtj00+=jx*jx; jtj01+=jx*jy; jtj11+=jy*jy;
+      jtf0+=jx*f; jtf1+=jy*f;
+    }
+    const det = jtj00*jtj11 - jtj01*jtj01;
+    if(Math.abs(det) < 1e-12) break;
+    const dx = -(jtf0*jtj11 - jtf1*jtj01)/det;
+    const dy = -(jtf1*jtj00 - jtf0*jtj01)/det;
+    px+=dx; py+=dy;
+    if(Math.hypot(dx,dy) < 0.5) break;
+  }
+  let err=0;
+  for(const c of cs) err += Math.pow(Math.hypot(px-c.x, py-c.y) - c.r, 2);
+  return {lat: lat0 + py/111320, lon: lon0 + px/mp, err: Math.sqrt(err/cs.length)};
+}
+
+// ---- ray casting: punto adentro de un poligono [[lat,lon],...] ----
+function inPolygon(lat, lon, poly){
+  let dentro = false;
+  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const [yi,xi]=poly[i], [yj,xj]=poly[j];
+    if(((yi>lat)!==(yj>lat)) && (lon < (xj-xi)*(lat-yi)/(yj-yi)+xi)) dentro=!dentro;
+  }
+  return dentro;
+}
+
+// estimados vivos: agrupa dets por MAC (max rssi por nodo), triangula las vistas por >=3 nodos
+function estimados(){
+  const out = [], byMac = {}, now = Date.now();
+  for(const n of feed.nodes){
+    if(n.lat==null || n.lon==null) continue;
+    for(const d of (n.dets||[])){
+      const mac = (d.mac||"").toUpperCase();
+      if(!mac) continue;
+      if(!byMac[mac]) byMac[mac] = {obs:{}, cls:d.cls, label:d.label};
+      if(!byMac[mac].obs[n.id] || d.rssi > byMac[mac].obs[n.id].rssi)
+        byMac[mac].obs[n.id] = {lat:n.lat, lon:n.lon, rssi:d.rssi};
+    }
+  }
+  for(const mac in byMac){
+    const g = byMac[mac], est = triangulate(Object.values(g.obs));
+    if(!est) continue;
+    // estacionariedad: si se movio mas que el margen de error desde la ultima vez, resetea el reloj
+    const h = dwellHist[mac];
+    const margen = Math.max(est.err, 8);
+    if(!h || Math.hypot((est.lat-h.lat)*111320, (est.lon-h.lon)*111320*Math.cos(est.lat*Math.PI/180)) > margen)
+      dwellHist[mac] = {lat:est.lat, lon:est.lon, since:now};
+    const dwellMs = now - dwellHist[mac].since;
+    const enZona = zone.points.length>=3 && inPolygon(est.lat, est.lon, zone.points);
+    const candidato = enZona && dwellMs >= STATIONARY_MS;
+    out.push({mac, lat:est.lat, lon:est.lon, err:est.err, cls:g.cls, label:g.label, dwellMs, enZona, candidato});
+  }
+  return out;
+}
+
+// ---- clase -> color/etiqueta ----
+function klass(c){ c=(c||"").toUpperCase();
+  if(c.includes("GOLPE")||c.includes("TAP")) return {col:"#4CFF8A",tag:"t-tap",lbl:"GOLPETEO"};
+  if(c.includes("SOS")) return {col:"#FF3B2F",tag:"t-sos",lbl:"SOS"};
+  if(c.includes("WEAR")) return {col:"#FFB300",tag:"t-wear",lbl:"WEARABLE"};
+  if(c.includes("TELE")||c.includes("PHONE")||c.includes("PROBE")) return {col:"#3BC9FF",tag:"t-phone",lbl:"TELÉFONO"};
+  return {col:"#8B8B93",tag:"t-other",lbl:c||"?"};
+}
+function rank(c){ c=(c||"").toUpperCase();
+  return (c.includes("GOLPE")||c.includes("TAP"))?4:c.includes("SOS")?3:c.includes("WEAR")?2:(c.includes("TELE")||c.includes("PHONE")||c.includes("PROBE"))?1:0; }
+
+// ---- perimetro del derrumbe: dibujar poligono + guardar/borrar (compartido via server) ----
+const mapEl = document.getElementById("map");
+const zoneBtn = document.getElementById("zoneBtn"), zoneToolbar = document.getElementById("zoneToolbar");
+function setDrawing(on){
+  drawingZone = on;
+  zoneBtn.classList.toggle("on", on);
+  zoneToolbar.classList.toggle("on", on);
+  mapEl.classList.toggle("drawing", on);
+}
+zoneBtn.onclick = () => { zonePts = []; setDrawing(!drawingZone); render(); };
+
+// ---- heatmap de probabilidad: grilla + gaussiana por deteccion (opt-in, apagado por defecto) ----
+let showHeat = false;
+const heatBtn = document.getElementById("heatBtn");
+heatBtn.onclick = () => { showHeat = !showHeat; heatBtn.classList.toggle("on", showHeat); render(); };
+const HEAT_CELL = 16;               // px por celda de grilla (mas chico = mas fino, mas costo)
+const rgbCache = {};
+function rgbOf(hex){
+  if(!rgbCache[hex]) rgbCache[hex] = [1,3,5].map(i => parseInt(hex.slice(i,i+2),16));
+  return rgbCache[hex];
+}
+function drawHeatmap(){
+  const w=cv.clientWidth, h=cv.clientHeight;
+  const dets = [];
+  for(const n of feed.nodes){
+    if(n.lat==null || n.lon==null) continue;
+    for(const d of (n.dets||[])){
+      const r = dist(d.rssi);
+      dets.push({lat:n.lat, lon:n.lon, r, sigma:Math.max(4, r*0.35), col:rgbOf(klass(d.cls).col)});
+    }
+  }
+  if(!dets.length) return;
+  for(let py=HEAT_CELL/2; py<h; py+=HEAT_CELL){
+    for(let px=HEAT_CELL/2; px<w; px+=HEAT_CELL){
+      const ll = map.containerPointToLatLng([px,py]);
+      let best=0, col=null;
+      for(const dt of dets){
+        const dm = map.distance(ll, [dt.lat,dt.lon]);
+        const inten = Math.exp(-((dm-dt.r)**2)/(2*dt.sigma*dt.sigma));
+        if(inten>best){ best=inten; col=dt.col; }
+      }
+      if(best < 0.06) continue;
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(best*0.55).toFixed(3)})`;
+      ctx.fillRect(px-HEAT_CELL/2, py-HEAT_CELL/2, HEAT_CELL, HEAT_CELL);
+    }
+  }
+}
+document.getElementById("zoneCancel").onclick = () => { setDrawing(false); render(); };
+document.getElementById("zoneClear").onclick = async () => {
+  zonePts = []; zone = {points:[]}; setDrawing(false); render();
+  await fetch("/api/zone", {method:"POST", headers:{"X-Key":KEY,"Content-Type":"application/json"},
+    body: JSON.stringify({points:[]})});
+};
+document.getElementById("zoneSave").onclick = async () => {
+  if(zonePts.length < 3) return alert("Marque al menos 3 puntos para cerrar el perímetro.");
+  zone = {points: zonePts};
+  setDrawing(false); render();
+  await fetch("/api/zone", {method:"POST", headers:{"X-Key":KEY,"Content-Type":"application/json"},
+    body: JSON.stringify({points: zonePts})});
+};
+function drawZonePoly(pts, enProgreso){
+  if(pts.length < 2) return;
+  ctx.beginPath();
+  pts.forEach((pt,i) => { const p=toPx(pt[0],pt[1]); i? ctx.lineTo(p.x,p.y) : ctx.moveTo(p.x,p.y); });
+  if(!enProgreso) ctx.closePath();
+  ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=3;
+  ctx.strokeStyle="#FFB300"; ctx.lineWidth=2;
+  if(enProgreso) ctx.setLineDash([6,4]);
+  ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur=0;
+  if(!enProgreso){ ctx.globalAlpha=.08; ctx.fillStyle="#FFB300"; ctx.fill(); ctx.globalAlpha=1; }
+  for(const pt of pts){ const p=toPx(pt[0],pt[1]);
+    ctx.beginPath(); ctx.arc(p.x,p.y,3.5,0,7); ctx.fillStyle="#FFB300"; ctx.fill(); }
+}
+
+// ---- modo testigo: GPS en vivo -> cada telefono es un nodo en el radar ----
+let nodeId = "nav-" + Math.random().toString(36).slice(2, 10);
+let myLabel = "", myNote = "";
+try{
+  nodeId = localStorage.getItem("hope.node") || nodeId; localStorage.setItem("hope.node", nodeId);
+  myLabel = localStorage.getItem("hope.label") || ""; myNote = localStorage.getItem("hope.note") || "";
+}catch(e){}
+document.getElementById("labelBtn").onclick = () => {
+  const l = prompt("Tu nombre o el del equipo (se ve en el radar):", myLabel);
+  if(l===null) return;
+  myLabel = l.slice(0,40);
+  const n = prompt("Info para los demás (opcional: batería, sector que cubrís, novedades…):", myNote);
+  myNote = (n===null ? myNote : n).slice(0,280);
+  try{ localStorage.setItem("hope.label", myLabel); localStorage.setItem("hope.note", myNote); }catch(e){}
+};
+let witnessing = false;
+const geoBtn = document.getElementById("geoBtn");
+geoBtn.onclick = function(){
+  if(!navigator.geolocation) return alert("Este dispositivo no da GPS.");
+  witnessing = !witnessing;
+  this.classList.toggle("on", witnessing);
+  this.textContent = witnessing ? "📡 Aportando ubicación…" : "📡 Aportar mi ubicación";
+  if(!witnessing) return;
+  // maximumAge:0 => fix fresco, nunca cacheado; enableHighAccuracy => GPS real del chip
+  navigator.geolocation.watchPosition(
+    p => {
+      viewer = {lat:p.coords.latitude, lon:p.coords.longitude,
+                acc:Math.round(p.coords.accuracy||0)};
+      if(witnessing) geoBtn.textContent = "📡 GPS ±"+viewer.acc+"m";
+    },
+    () => {}, {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+};
+
+document.getElementById("nSlider").oninput = function(){
+  N = parseFloat(this.value); document.getElementById("nVal").textContent = N.toFixed(1);
+};
+
+const apkHref = "/instalar-apk.html?key=" + encodeURIComponent(KEY);
+document.getElementById("apkLink").href = apkHref;
+document.getElementById("apkBanner").href = apkHref;
+
+// "ir a mi ubicacion": si ya esta aportando GPS centra ahi al toque; si no, pide un
+// fix puntual (sin activar el modo testigo -- ver donde estoy no es lo mismo que
+// empezar a reportar mi posicion a todo el equipo).
+document.getElementById("meBtn").onclick = function(){
+  if(viewer){ map.setView([viewer.lat, viewer.lon], Math.max(map.getZoom(), 18)); return; }
+  if(!navigator.geolocation) return alert("Este dispositivo no da GPS.");
+  this.textContent = "…";
+  navigator.geolocation.getCurrentPosition(
+    p => { this.textContent = "🎯";
+           map.setView([p.coords.latitude, p.coords.longitude], 18); },
+    () => { this.textContent = "🎯"; alert("No se pudo obtener tu ubicación. Revise que el GPS esté prendido."); },
+    {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+};
+
+// ---- marcas: pines y avisos de zona que pone la gente, visibles para todo el equipo ----
+const MARCAS = {
+  auxilio:  {ico:"🆘", lbl:"Auxilio aquí",     col:"#FF3B2F"},
+  excavar:  {ico:"⛏️", lbl:"Excavar aquí",     col:"#FFB300"},
+  herido:   {ico:"🚑", lbl:"Herido",           col:"#FF6B9D"},
+  peligro:  {ico:"⚠️", lbl:"Peligro",          col:"#FF9A3B"},
+  recurso:  {ico:"💧", lbl:"Agua / refugio",   col:"#3BC9FF"},
+  bloqueo:  {ico:"🚧", lbl:"Vía bloqueada",    col:"#C77DFF"},
+  despejado:{ico:"✅", lbl:"Sector despejado", col:"#4CFF8A"},
+  aviso:    {ico:"📢", lbl:"Aviso general",    col:"#F2F1EE"},
+};
+let marcas = [], marcando = false, marcaPos = null, marcaTipo = "auxilio";
+const marcarBtn = document.getElementById("marcarBtn"), marcarBar = document.getElementById("marcarBar");
+const moOverlay = document.getElementById("marcaOverlay");
+
+function setMarcando(on){
+  marcando = on;
+  marcarBtn.classList.toggle("on", on);
+  marcarBar.classList.toggle("on", on);
+  mapEl.classList.toggle("drawing", on || drawingZone);
+}
+marcarBtn.onclick = () => setMarcando(!marcando);
+document.getElementById("marcarCancel").onclick = () => setMarcando(false);
+document.getElementById("moCancel").onclick = () => moOverlay.classList.remove("open");
+
+// grilla de tipos: se arma una vez desde MARCAS, no hay HTML repetido a mano
+document.getElementById("moTipos").innerHTML = Object.entries(MARCAS).map(([k,v],i)=>
+  `<button class="moTipo${i===0?" sel":""}" data-t="${k}"><span>${v.ico}</span>${v.lbl}</button>`).join("");
+for(const b of document.querySelectorAll(".moTipo")) b.onclick = () => {
+  document.querySelectorAll(".moTipo").forEach(x=>x.classList.remove("sel"));
+  b.classList.add("sel"); marcaTipo = b.dataset.t;
+};
+
+document.getElementById("moOk").onclick = async () => {
+  if(!marcaPos) return;
+  const esArea = document.getElementById("moEsArea").checked;
+  const body = {tipo: marcaTipo, texto: document.getElementById("moTexto").value,
+                lat: marcaPos.lat, lon: marcaPos.lng, autor: myLabel || nodeId,
+                radio: esArea ? radioSegunZoom() : 0};
+  moOverlay.classList.remove("open");
+  setMarcando(false);
+  try{
+    await fetch("/api/marcas", {method:"POST",
+      headers:{"Content-Type":"application/json","X-Key":KEY}, body: JSON.stringify(body)});
+    await pollMarcas(); render();
+  }catch(e){ alert("No se pudo guardar la marca. ¿Hay internet?"); }
+};
+// el area se dimensiona con el zoom actual: lo que el usuario esta viendo es la
+// escala en la que esta pensando, no hace falta pedirle metros
+function radioSegunZoom(){
+  const b = map.getBounds();
+  return Math.max(20, Math.min(500, map.distance(b.getNorthWest(), b.getSouthEast())/8));
+}
+
+async function pollMarcas(){
+  try{
+    const r = await fetch("/api/marcas?key="+encodeURIComponent(KEY));
+    if(r.ok) marcas = (await r.json()).marcas || [];
+  }catch(e){}
+}
+async function resolverMarca(id){
+  if(!confirm("¿Marcar como resuelto? Desaparece del mapa para todo el equipo.")) return;
+  try{
+    await fetch("/api/marcas", {method:"POST",
+      headers:{"Content-Type":"application/json","X-Key":KEY},
+      body: JSON.stringify({resolver: id})});
+    await pollMarcas(); render();
+  }catch(e){}
+}
+window.resolverMarca = resolverMarca;   // lo llama el boton del popup
+
+// Panel de ciudades: el server clasifica cada nodo por su GPS al conectarse, aca solo
+// se muestra el resumen. Tocar una ciudad lleva el mapa alla (y el filtro por bbox
+// hace que a partir de ahi solo se descarguen los nodos de esa zona).
+let feedCiudades = [];
+const cPanel = document.getElementById("ciudadPanel"), cBtn = document.getElementById("ciudadBtn");
+cBtn.onclick = () => { const on = cPanel.classList.toggle("on"); cBtn.classList.toggle("on", on); drawCiudades(); };
+document.getElementById("cpClose").onclick = () => { cPanel.classList.remove("on"); cBtn.classList.remove("on"); };
+function drawCiudades(){
+  const el = document.getElementById("cpList");
+  if(!feedCiudades.length){ el.innerHTML = '<div style="color:var(--muted)">Sin equipos conectados todavía. Las zonas aparecen solas cuando alguien se conecta.</div>'; return; }
+  el.innerHTML = feedCiudades.map((c,i)=>
+    `<div class="cpRow" data-i="${i}">
+       <span class="cpName ${c.prio?"cpPrio":""}">${c.prio?"⚠ ":""}${esc(c.ciudad)}</span>
+       <span class="cpNum">${c.nodos} eq · ${c.dets} señales</span>
+     </div>`).join("");
+  for(const r of el.querySelectorAll(".cpRow")) r.onclick = () => {
+    const c = feedCiudades[+r.dataset.i];
+    if(c.lat!=null) map.setView([c.lat, c.lon], 15);
+  };
+}
+
+document.getElementById("legendToggle").onclick = function(){
+  const b = document.getElementById("legendBody"), open = b.classList.toggle("open");
+  this.setAttribute("aria-expanded", open);
+};
+// en mobile arranca cerrada -- abierta se comia toda la pantalla antes del mapa
+if(innerWidth <= 640){
+  const b = document.getElementById("legendBody");
+  b.classList.remove("open");
+  document.getElementById("legendToggle").setAttribute("aria-expanded", "false");
+}
+
+// ---- sensor BLE del navegador (Chrome Android c/ flag) ----
+const bleDets = {};
+const bleBtn = document.getElementById("bleBtn");
+if(navigator.bluetooth && navigator.bluetooth.requestLEScan){
+  bleBtn.disabled = false;
+  bleBtn.onclick = async () => {
+    try{
+      await navigator.bluetooth.requestLEScan({acceptAllAdvertisements:true, keepRepeatedDevices:true});
+      navigator.bluetooth.addEventListener("advertisementreceived", e => {
+        const wear = /watch|band|buds|garmin|fitbit|amazfit|polar/i.test(e.device.name||"");
+        bleDets[e.device.id] = {mac:(e.device.id||"").slice(0,17), rssi:e.rssi,
+          source:"ble-web", cls:wear?"WEARABLE":"BLE", label:e.device.name||"", t:Date.now()};
+      });
+      bleBtn.classList.add("on"); bleBtn.textContent = "📡 Sensor BLE activo";
+    }catch(err){ alert("No se pudo iniciar el escaneo BLE: "+err); }
+  };
+} else {
+  bleBtn.textContent = "📡 Sensor BLE (solo Chrome c/ flag experimental — usá la app Android)";
+}
+
+// ---- si este telefono es testigo (GPS) o sensor BLE, alimenta la DB ----
+let lastPush = 0;
+async function push(){
+  if(!witnessing || !viewer) return;
+  const nowMs = Date.now();
+  if(nowMs - lastPush < 5000) return;   // cadencia 5 s: alcanza para el TTL de 120 s
+  lastPush = nowMs;
+  const now = nowMs;
+  const dets = Object.values(bleDets).filter(d => now - d.t < 15000);
+  try{
+    await fetch("/api/report", {method:"POST",
+      headers:{"Content-Type":"application/json","X-Key":KEY},
+      body:JSON.stringify({node:nodeId, lat:viewer.lat, lon:viewer.lon,
+                           acc:viewer.acc, detections:dets, label:myLabel, note:myNote,
+                           caps: dets.length ? ["ble-web","gps"] : ["gps"]})});
+  }catch(e){}
+}
+
+// ---- tabs del sidebar ----
+document.querySelectorAll(".tabs button").forEach(b=>{
+  b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
+    for(const p of ["list","chat","guide"]) document.getElementById(p).classList.toggle("on", p===b.dataset.panel);
+  };
+});
+
+// ---- chat de terreno: informacion con GPS -> pines en el radar ----
+let chatMsgs = [], lastChatId = 0;
+async function pollChat(){
+  try{
+    const r = await fetch("/api/chat?key="+encodeURIComponent(KEY)+"&after="+lastChatId);
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if(d.messages && d.messages.length){
+      chatMsgs = chatMsgs.concat(d.messages);
+      lastChatId = d.messages[d.messages.length-1].id;
+      renderChat();
+      render();
+    }
+  }catch(e){}
+}
+function fmtTime(t){ return new Date(t*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); }
+function renderChat(){
+  const el = document.getElementById("chatList");
+  el.innerHTML = chatMsgs.slice(-50).map(m=>{
+    const gps = m.lat!=null && m.lon!=null;
+    const gpsLbl = gps ? ' · <span class="pin">📍GPS'+(m.acc>0?' ±'+m.acc+'m':'')+'</span>' : '';
+    return `<div class="cmsg">
+      <div class="who">${esc(m.node)} · ${fmtTime(m.t)}${gpsLbl}</div>
+      <div class="txt">${esc(m.msg)}</div>
+    </div>`;
+  }).join("") || '<p style="color:var(--muted)">Sin mensajes aún. Mande el primero.</p>';
+  el.scrollTop = el.scrollHeight;
+}
+async function sendChat(){
+  const inp = document.getElementById("chatText");
+  const msg = inp.value.trim();
+  if(!msg) return;
+  inp.value = "";
+  const body = {node: nodeId, msg: msg};
+  if(viewer){ body.lat = viewer.lat; body.lon = viewer.lon; body.acc = viewer.acc; }
+  try{
+    await fetch("/api/chat", {method:"POST",
+      headers:{"Content-Type":"application/json","X-Key":KEY}, body:JSON.stringify(body)});
+  }catch(e){}
+  pollChat();
+}
+document.getElementById("chatSend").onclick = sendChat;
+document.getElementById("chatText").addEventListener("keydown", e=>{ if(e.key==="Enter") sendChat(); });
+for(const b of document.querySelectorAll(".chips button")){
+  b.onclick = () => { const inp=document.getElementById("chatText"); inp.value += b.dataset.chip; inp.focus(); };
+}
+// movil: FAB abre el chat a pantalla completa
+document.getElementById("chatFab").onclick = () => document.getElementById("chat").classList.add("fab");
+document.getElementById("chatClose").onclick = () => document.getElementById("chat").classList.remove("fab");
+
+// ---- entidades de apoyo y riesgo ----
+const entOverlay = document.getElementById("entOverlay");
+document.getElementById("entBtn").onclick = () => entOverlay.classList.add("open");
+document.getElementById("entClose").onclick = () => entOverlay.classList.remove("open");
+entOverlay.onclick = e => { if(e.target === entOverlay) entOverlay.classList.remove("open"); };
+
+// ---- feed del server ----
+// Feed incremental: pide solo lo que cambio (?since) y solo lo que entra en el mapa
+// visible (?bbox). Con varias ciudades afectadas a la vez esto es la diferencia entre
+// bajar 240 KB cada 2s o unos pocos KB -- en emergencia los datos moviles del
+// rescatista son un recurso escaso. El server SIEMPRE guarda todo: esto es solo lo
+// que se descarga. `total` dice cuantos nodos hay en el pais aunque no se manden.
+let nodeCache = {};       // id -> nodo (lo acumulado hasta ahora)
+let lastFeedAt = 0;       // epoch del ultimo feed recibido
+let feedTotal = 0;        // nodos en todo el pais (no solo los visibles)
+async function poll(){
+  try{
+    let url = "/api/feed?key="+encodeURIComponent(KEY);
+    if(lastFeedAt) url += "&since="+lastFeedAt;
+    if(map){
+      const b = map.getBounds().pad(0.5);   // margen: no re-pedir todo con cada micro-paneo
+      url += "&bbox="+[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].map(v=>v.toFixed(4)).join(",");
+    }
+    const r = await fetch(url);
+    if(!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if(!d.ids) nodeCache = {};                            // respuesta completa: reemplaza todo
+    // guardo el instante REAL del ultimo reporte (now - age) en vez de la edad, que es
+    // relativa al momento de la respuesta. Asi la edad se recalcula sola en cada render
+    // y los nodos que no cambiaron no quedan congelados como "recien vistos".
+    for(const n of d.nodes) nodeCache[n.id] = {...n, _t: d.now - (n.age || 0)};
+    if(d.ids){
+      const vig = new Set(d.ids);
+      for(const id in nodeCache) if(!vig.has(id)) delete nodeCache[id];
+      // BUG (corregido): si el server dice que existe un nodo que este cliente NO
+      // tiene, el delta no lo manda nunca (no cambio desde `since`) y quedaba
+      // invisible PARA SIEMPRE -- pasaba con todo equipo que ya estaba trabajando
+      // antes de que abrieras el mapa, o al mover el mapa a una zona nueva.
+      // Se detecta comparando `ids` contra el cache y se pide el estado completo.
+      if(d.ids.some(id => !(id in nodeCache))) lastFeedAt = 0;
+    }
+    lastFeedAt = d.now;
+    feedTotal = d.total ?? Object.keys(nodeCache).length;
+    if(d.ciudades){ feedCiudades = d.ciudades; if(cPanel.classList.contains("on")) drawCiudades(); }
+    const vistos = Object.values(nodeCache).map(n => ({...n, age: +(d.now - n._t).toFixed(1)}));
+    feed = {now: d.now, nodes: vistos};
+    setStatus(true, feedTotal > vistos.length
+      ? vistos.length+" de "+feedTotal+" nodos" : vistos.length+" nodos");
+  }catch(e){ setStatus(false, "sin conexión"); }
+  push(); render();
+}
+async function pollZone(){
+  if(drawingZone) return;   // no pisar lo que estas dibujando ahora
+  try{
+    const r = await fetch("/api/zone?key="+encodeURIComponent(KEY));
+    if(r.ok) zone = await r.json();
+  }catch(e){}
+}
+function setStatus(ok,txt){
+  document.getElementById("dot").className = "dot "+(ok?"ok":"err");
+  document.getElementById("status").textContent = txt;
+}
+
+// ---- mapa base: ciudad real (Leaflet + OSM local) con el radar dibujado encima ----
+// zoom profundo: OSM nativo llega a z19; maxZoom 21 con upscale para edificio
+// derrumbado (z20-21 ~1-0.5 m/px). zoomSnap:0.5 = zoom fino con rueda/pinch.
+const map = L.map("map", {zoomSnap:0.5}).setView([3.4516, -76.5320], 15);   // Cali por defecto
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {maxZoom:21, maxNativeZoom:19,
+   attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})
+  .addTo(map);
+map.on("move zoom", render);
+addEventListener("resize", () => { map.invalidateSize(); render(); });
+
+// ---- pulsos: cuando un nodo/pin nuevo comparte su ubicacion, el mapa lo "arroja" ----
+const pings = [];                // {lat,lon,born,col:"r,g,b"}
+const knownNodes = new Set(), knownPins = new Set();
+
+// ---- interactividad: clic en el mapa -> popup con info del nodo/pin mas cercano ----
+const CAPS_LBL = {"wifi-probe":"teléfonos buscando red (WiFi)", "ble":"wearables (BLE)",
+  "wifi-ap":"balizas SOS (WiFi)", "ble-web":"wearables (BLE navegador)", "gps":"tu posición (GPS)"};
+
+// El sensor manda el Hz CRUDO medido; la interpretacion vive aca, en el board, donde
+// el coordinador decide con contexto. Los rangos se solapan a proposito en el texto:
+// un grito agudo y un chillido animal comparten banda, y decirlo es mas honesto que
+// forzar una etiqueta unica. NUNCA afirma "es una persona".
+function sonidoTipo(hz){
+  if(!hz) return null;
+  if(hz < 500)  return {txt:"grave — compatible con golpe en concreto o tubería", col:"#4CFF8A"};
+  if(hz < 1200) return {txt:"medio — compatible con voz humana o grito", col:"#FFB300"};
+  if(hz < 4000) return {txt:"agudo — compatible con grito agudo o chillido de animal", col:"#FF9A3B"};
+  return {txt:"muy agudo — probablemente ruido metálico o interferencia", col:"#8B8B93"};
+}
+function nodePopup(n){
+  const wit = n.id.startsWith("nav-");
+  const dets = (n.dets||[]).slice(0,12).map(d=>{
+    const k=klass(d.cls), snd=sonidoTipo(d.hz);
+    const cuerpo = snd
+      ? `${esc(d.label||"")}<br><span style="color:${snd.col}">${snd.txt}</span>`
+      : (d.label?`<span style="color:var(--muted)">${esc(d.label)}</span>`:"");
+    const medida = snd ? "" : ` · ${d.rssi} dBm · ~${dist(d.rssi).toFixed(0)} m`;
+    return `<div style="margin:.15rem 0">${esc((d.mac||"").slice(0,17))} <span class="tag ${k.tag}">${k.lbl}</span>${medida}${cuerpo?`<br>${cuerpo}`:""}</div>`;
+  }).join("") || '<div style="margin:.15rem 0;color:var(--muted)">Sin detecciones (testigo GPS)</div>';
+  const titulo = n.label ? `${esc(n.label)} <span style="color:var(--muted);font-weight:400">(${esc(n.id)})</span>` : esc(n.id);
+  const nota = n.note ? `<div style="margin:.3rem 0;padding:.3rem .4rem;background:rgba(255,179,0,.1);border-left:2px solid var(--amber)">${esc(n.note)}</div>` : "";
+  const caps = (n.caps||[]).map(c=>CAPS_LBL[c]||c).join(", ");
+  const capsRow = caps ? `<div style="color:var(--muted);font-size:.7rem;margin-top:.2rem">Puede ver: ${esc(caps)}</div>` : "";
+  return `<b>${wit?"Testigo":"Sensor"} ${titulo}</b>
+    <div style="color:var(--muted)">${n.ciudad?esc(n.ciudad)+" · ":""}visto hace ${n.age}s · precisión ${n.acc>0?"±"+n.acc+" m":"—"}</div>${capsRow}${nota}${dets}`;
+}
+function marcaPopup(m){
+  const mk = MARCAS[m.tipo] || MARCAS.aviso;
+  return `<b style="color:${mk.col}">${mk.ico} ${mk.lbl}</b>
+    ${m.texto?`<div style="margin:.25rem 0">${esc(m.texto)}</div>`:""}
+    <div style="color:var(--muted);font-size:.68rem">${esc(m.autor||"?")} · ${fmtTime(m.t)}${m.radio>0?" · área de "+Math.round(m.radio)+" m":""}</div>
+    <button onclick="resolverMarca(${m.id})" style="margin-top:.4rem;width:100%;background:var(--surface);
+      color:var(--text);border:1px solid var(--line);border-radius:5px;padding:.35rem;
+      font:inherit;font-size:.72rem;cursor:pointer">✓ Marcar como resuelto</button>`;
+}
+function pinPopup(m){
+  return `<b>${esc(m.msg)}</b>
+    <div style="color:var(--muted)">${esc(m.node)} · ${fmtTime(m.t)}${m.acc>0?" · ±"+m.acc+" m":""}</div>`;
+}
+function estPopup(e){
+  const k = klass(e.cls);
+  return `<b><span class="tag ${k.tag}">${k.lbl}</span> ${esc(e.mac.slice(0,17))}</b>
+    ${e.label?`<div style="color:var(--muted)">${esc(e.label)}</div>`:""}
+    <div style="color:var(--muted)">posición estimada por multilateración · ±${Math.round(e.err)} m (RMS)</div>`;
+}
+let openPop = null;
+map.on("click", e => {
+  if(marcando){                       // marcar tiene prioridad: es el modo mas urgente
+    marcaPos = e.latlng;
+    document.getElementById("moTexto").value = "";
+    document.getElementById("moEsArea").checked = false;
+    moOverlay.classList.add("open");
+    return;
+  }
+  if(drawingZone){ zonePts.push([e.latlng.lat, e.latlng.lng]); render(); return; }
+  const ll = e.latlng;
+  let best=null, bestD=Infinity;
+  for(const n of feed.nodes){
+    if(n.lat==null) continue;
+    const d = map.distance(ll, [n.lat, n.lon]);
+    const thr = Math.max(25, n.acc||0);      // umbral: el circulo de error manda
+    if(d < thr && d < bestD){ bestD=d; best={kind:"node", n}; }
+  }
+  for(const m of chatMsgs){
+    if(m.lat==null) continue;
+    const d = map.distance(ll, [m.lat, m.lon]);
+    if(d < 25 && d < bestD){ bestD=d; best={kind:"pin", m}; }
+  }
+  for(const est of estimados()){
+    const d = map.distance(ll, [est.lat, est.lon]);
+    const thr = Math.max(25, est.err||0);
+    if(d < thr && d < bestD){ bestD=d; best={kind:"est", est}; }
+  }
+  for(const m of marcas){            // las marcas ganan el hit-test: son lo mas accionable
+    const d = map.distance(ll, [m.lat, m.lon]);
+    if(d < Math.max(30, m.radio||0)){ bestD=-1; best={kind:"marca", m}; }
+  }
+  if(openPop){ map.closePopup(); openPop=null; }   // clic en vacio cierra el popup
+  if(best){
+    const ll2 = best.kind==="node" ? [best.n.lat,best.n.lon]
+              : best.kind==="pin" || best.kind==="marca" ? [best.m.lat,best.m.lon]
+              : [best.est.lat,best.est.lon];
+    openPop = L.popup().setLatLng(ll2)
+      .setContent(best.kind==="node" ? nodePopup(best.n)
+                : best.kind==="marca" ? marcaPopup(best.m)
+                : best.kind==="pin" ? pinPopup(best.m) : estPopup(best.est))
+      .openOn(map);
+  }
+});
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && openPop){ map.closePopup(); openPop=null; }
+});
+
+// proyeccion: Leaflet lat/lon -> px del viewport; metros -> px (Web Mercator real)
+function toPx(lat, lon){ const p = map.latLngToContainerPoint([lat, lon]); return {x:p.x, y:p.y}; }
+function mToPx(m, lat){ return m / (156543.03392 * Math.cos(lat*Math.PI/180) / Math.pow(2, map.getZoom())); }
+
+// auto-zoom a la operacion: nodo NUEVO con GPS -> el mapa va a el y encuadra su
+// rango de radar (max(30 m, anillo max)) para que el radar se vea; si no, refit
+// solo cuando CAMBIA el conjunto de posiciones (no pisa el pan manual)
+let fitKey = "";
+function maybeFit(){
+  const pts=[];
+  let maxR = 0, newest = null;
+  for(const n of feed.nodes){
+    if(n.lat==null || n.lon==null) continue;
+    pts.push([n.lat,n.lon]);
+    for(const d of (n.dets||[])) maxR = Math.max(maxR, dist(d.rssi));
+    if(!newest || n.age < newest.age) newest = n;
+  }
+  if(viewer) pts.push([viewer.lat, viewer.lon]);
+  for(const m of chatMsgs) if(m.lat!=null && m.lon!=null) pts.push([m.lat,m.lon]);
+  document.getElementById("mapHint").classList.toggle("hide", pts.length>0);
+  if(!pts.length) return;
+  const key = pts.map(p=>p[0].toFixed(4)+","+p[1].toFixed(4)).join("|");
+  if(newest && !knownNodes.has(newest.id)){
+    fitKey = key;
+    const r = Math.max(maxR || 30, 30);
+    const lat = newest.lat, lon = newest.lon, mpLon = 111320 * Math.cos(lat*Math.PI/180);
+    map.fitBounds([[lat - r/111320, lon - r/mpLon],
+                   [lat + r/111320, lon + r/mpLon]],
+                  {padding:[60,60], maxZoom:20});
+    return;
+  }
+  if(key===fitKey) return;
+  fitKey = key;
+  if(pts.length===1) map.setView(pts[0], 17);
+  else map.fitBounds(pts, {padding:[70,70], maxZoom:20});
+}
+
+function render(){
+  const dpr=devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  cv.width=w*dpr; cv.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  maybeFit();
+
+  // nodos/pins nuevos con GPS -> pulso expansivo que "arroja" la ubicacion
+  for(const n of feed.nodes)
+    if(n.lat!=null && !knownNodes.has(n.id)){
+      knownNodes.add(n.id);
+      pings.push({lat:n.lat, lon:n.lon, born:performance.now(), col:"127,220,169"});
+    }
+  for(const m of chatMsgs)
+    if(m.lat!=null && !knownPins.has(m.id)){
+      knownPins.add(m.id);
+      pings.push({lat:m.lat, lon:m.lon, born:performance.now(), col:"255,179,0"});
+    }
+  const tNow = performance.now();
+  for(let i=pings.length-1;i>=0;i--){
+    const a = tNow - pings[i].born;
+    if(a > 1500){ pings.splice(i,1); continue; }
+    const p = toPx(pings[i].lat, pings[i].lon);
+    const r = mToPx(10 + (a/1500)*60, pings[i].lat);
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7);
+    ctx.strokeStyle="rgba("+pings[i].col+","+(0.65*(1-a/1500))+")";
+    ctx.lineWidth=2; ctx.stroke();
+  }
+
+  // perimetro del derrumbe: poligono guardado (ambar) + el que se esta dibujando ahora
+  drawZonePoly(zone.points, false);
+  if(drawingZone) drawZonePoly(zonePts, true);
+
+  const gps = feed.nodes.filter(n => n.lat!=null && n.lon!=null);
+  for(const n of gps){
+    const p = toPx(n.lat, n.lon);
+    for(const d of (n.dets||[])){
+      const k=klass(d.cls), rr=mToPx(dist(d.rssi), n.lat);
+      ctx.beginPath(); ctx.arc(p.x,p.y,rr,0,7);
+      ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=3;
+      ctx.strokeStyle=k.col; ctx.globalAlpha=.85; ctx.lineWidth=2; ctx.stroke();
+      ctx.shadowBlur=0;
+      ctx.globalAlpha=.1; ctx.fillStyle=k.col; ctx.fill(); ctx.globalAlpha=1;
+    }
+    if(n.acc>0){ ctx.beginPath(); ctx.arc(p.x,p.y,mToPx(Math.min(n.acc,150),n.lat),0,7);
+      ctx.strokeStyle="rgba(127,220,169,.35)"; ctx.lineWidth=1;
+      ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
+    const wit = n.id.startsWith("nav-");
+    ctx.shadowColor="rgba(0,0,0,.9)"; ctx.shadowBlur=4;
+    if(wit){ ctx.fillStyle="#33d17a"; ctx.beginPath(); ctx.arc(p.x,p.y,4.5,0,7); ctx.fill(); }
+    else{ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.moveTo(p.x,p.y-6); ctx.lineTo(p.x+5,p.y+4); ctx.lineTo(p.x-5,p.y+4); ctx.closePath(); ctx.fill(); }
+    ctx.shadowBlur=0;
+    const lbl = (wit?"testigo ":"")+(n.label||n.id)+(n.acc>0?" ±"+n.acc+"m":"")+" ("+n.age+"s)";
+    ctx.font="11px system-ui"; ctx.textAlign="center"; ctx.lineJoin="round";
+    ctx.strokeStyle="rgba(5,5,6,.85)"; ctx.lineWidth=3; ctx.strokeText(lbl, p.x, p.y+18);
+    ctx.fillStyle=wit?"#7fdca9":"#cfcfd6"; ctx.fillText(lbl, p.x, p.y+18);
+  }
+  // multilateracion: diamante + circulo de error (RMS) sobre la posicion estimada
+  const ests = estimados();
+  const nCandidatos = ests.filter(e=>e.candidato).length;
+  const badge = document.getElementById("zoneBadge");
+  badge.classList.toggle("show", nCandidatos>0);
+  if(nCandidatos>0) badge.textContent = `🎯 ${nCandidatos} candidato${nCandidatos>1?"s":""} prioritario${nCandidatos>1?"s":""} en el perímetro`;
+  for(const e of ests){
+    const k = klass(e.cls), p = toPx(e.lat, e.lon);
+    const er = mToPx(Math.min(e.err, 150), e.lat);
+    if(e.candidato){   // pulso expansivo: se queda quieto adentro del perimetro hace rato
+      const ph = (performance.now()/900) % 1;
+      ctx.beginPath(); ctx.arc(p.x,p.y, 10+ph*22, 0, 7);
+      ctx.strokeStyle="rgba(255,59,47,"+(0.7*(1-ph))+")"; ctx.lineWidth=2.5; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(p.x,p.y,er,0,7);
+    ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=3;
+    ctx.strokeStyle=k.col; ctx.globalAlpha=.65; ctx.lineWidth=1.5;
+    ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+    ctx.shadowBlur=0;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(Math.PI/4);
+    ctx.shadowColor="rgba(0,0,0,.9)"; ctx.shadowBlur=4;
+    ctx.fillStyle=k.col; ctx.fillRect(-4.5,-4.5,9,9);
+    ctx.shadowBlur=0;
+    ctx.strokeStyle="rgba(5,5,6,.8)"; ctx.lineWidth=1.5; ctx.strokeRect(-4.5,-4.5,9,9);
+    ctx.restore();
+    const lbl = (e.candidato?"🎯 ":"")+e.mac.slice(0,17)+" ±"+Math.round(e.err)+"m";
+    ctx.font="bold 11px system-ui"; ctx.textAlign="center"; ctx.lineJoin="round";
+    ctx.strokeStyle="rgba(5,5,6,.85)"; ctx.lineWidth=3; ctx.strokeText(lbl, p.x, p.y-12);
+    ctx.fillStyle=k.col; ctx.fillText(lbl, p.x, p.y-12);
+  }
+  // marcas del equipo: areas primero (van debajo), despues los pines
+  for(const m of marcas){
+    const mk = MARCAS[m.tipo] || MARCAS.aviso, p = toPx(m.lat, m.lon);
+    if(m.radio > 0){
+      const rr = mToPx(m.radio, m.lat);
+      ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, 7);
+      ctx.fillStyle = mk.col; ctx.globalAlpha = .13; ctx.fill();
+      ctx.globalAlpha = .75; ctx.strokeStyle = mk.col; ctx.lineWidth = 2;
+      ctx.setLineDash([7,5]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+  }
+  for(const m of marcas){
+    const mk = MARCAS[m.tipo] || MARCAS.aviso, p = toPx(m.lat, m.lon);
+    ctx.font = "20px system-ui"; ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(0,0,0,.9)"; ctx.shadowBlur = 4;
+    ctx.fillText(mk.ico, p.x, p.y + 7);
+    ctx.shadowBlur = 0;
+    if(m.texto){
+      const t = m.texto.length > 26 ? m.texto.slice(0,26)+"…" : m.texto;
+      ctx.font = "bold 11px system-ui"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(5,5,6,.9)"; ctx.lineWidth = 3;
+      ctx.strokeText(t, p.x, p.y + 24);
+      ctx.fillStyle = mk.col; ctx.fillText(t, p.x, p.y + 24);
+    }
+  }
+
+  // observador (vos)
+  if(viewer){ const p=toPx(viewer.lat,viewer.lon);
+    if(viewer.acc>0){ ctx.beginPath(); ctx.arc(p.x,p.y,mToPx(Math.min(viewer.acc,150),viewer.lat),0,7);
+      ctx.strokeStyle="rgba(127,220,169,.5)"; ctx.lineWidth=1;
+      ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.shadowColor="rgba(0,0,0,.9)"; ctx.shadowBlur=4;
+    ctx.strokeStyle="#33d17a"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(p.x-7,p.y); ctx.lineTo(p.x+7,p.y); ctx.moveTo(p.x,p.y-7); ctx.lineTo(p.x,p.y+7); ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.font="10px system-ui"; ctx.textAlign="center"; ctx.lineJoin="round";
+    ctx.strokeStyle="rgba(5,5,6,.85)"; ctx.lineWidth=3;
+    ctx.strokeText("vos"+(viewer.acc>0?" ±"+viewer.acc+"m":""), p.x, p.y-10);
+    ctx.fillStyle="#33d17a"; ctx.fillText("vos"+(viewer.acc>0?" ±"+viewer.acc+"m":""), p.x, p.y-10);
+  }
+  // pines del chat con GPS: informacion de terreno sobre el mapa
+  for(const m of chatMsgs.filter(m => m.lat!=null && m.lon!=null).slice(-25)){
+    const p=toPx(m.lat,m.lon);
+    if(m.acc>0){ ctx.beginPath(); ctx.arc(p.x,p.y,mToPx(Math.min(m.acc,150),m.lat),0,7);
+      ctx.strokeStyle="rgba(255,179,0,.3)"; ctx.lineWidth=1;
+      ctx.setLineDash([5,4]); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.shadowColor="rgba(0,0,0,.9)"; ctx.shadowBlur=3;
+    ctx.fillStyle="#FFB300";
+    ctx.beginPath(); ctx.moveTo(p.x,p.y-7); ctx.lineTo(p.x+4,p.y); ctx.lineTo(p.x,p.y+3); ctx.lineTo(p.x-4,p.y); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#000"; ctx.beginPath(); ctx.arc(p.x,p.y-2,1.3,0,7); ctx.fill();
+  }
+  drawList();
+}
+
+function drawList(){
+  const all=[];
+  for(const n of feed.nodes) for(const d of (n.dets||[])) all.push({...d, node:n.id});
+  all.sort((a,b)=> rank(b.cls)-rank(a.cls) || b.rssi-a.rssi);
+  const el=document.getElementById("list");
+  el.innerHTML = all.slice(0,30).map(d=>{
+    const k=klass(d.cls), snd=sonidoTipo(d.hz);
+    return `<div class="row">
+      <div class="mac">${esc((d.mac||"").slice(0,17))} <span class="tag ${k.tag}">${k.lbl}</span></div>
+      <div class="rssi">${snd ? d.hz+" Hz" : d.rssi+" dBm"}</div>
+      <div class="meta">${d.node}${snd ? "" : " · ~"+dist(d.rssi).toFixed(0)+" m"}${d.label?" · "+esc(d.label):""}${snd?`<br><span style="color:${snd.col}">${snd.txt}</span>`:""}</div>
+    </div>`;
+  }).join("") || '<p style="color:#8B8B93">Sin detecciones aún.</p>';
+}
+// Escapa TAMBIEN comillas: sin eso, un texto que caiga dentro de un atributo HTML
+// (title="...", data-x='...') permite romper el atributo e inyectar un handler.
+// Auditoria pre-lanzamiento: se confirmo inyeccion real de <img> via el campo `mac`.
+function esc(s){ return (s+"").replace(/[<>&"']/g,
+  c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&#39;"}[c])); }
+
+poll(); setInterval(poll, 2000);
+pollChat(); setInterval(pollChat, 3000);
+pollZone(); setInterval(pollZone, 5000);
+pollMarcas().then(render); setInterval(() => pollMarcas().then(render), 4000);
+</script>
