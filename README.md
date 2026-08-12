@@ -1,15 +1,23 @@
 <div align="center">
 
-# 🆘 HOPE SOS COLOMBIA
+<img src="docs/logo.png" alt="HOPE SOS COLOMBIA" width="200">
 
-**Herramienta libre de apoyo a la búsqueda de personas en estructuras colapsadas**
+# HOPE SOS COLOMBIA
 
-Convierte celulares y laptops comunes en sensores para reducir el área de búsqueda
+### Herramienta libre de apoyo a la búsqueda de personas en estructuras colapsadas
+
+Convierte celulares y laptops comunes en sensores para **reducir el área de búsqueda**
 tras sismos y derrumbes.
 
-[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-4CFF8A.svg)](LICENSE)
-[![Sin fines de lucro](https://img.shields.io/badge/Sin%20fines%20de%20lucro-🕊️-2FE0DA.svg)](#-licencia-y-propósito)
-[![Android](https://img.shields.io/badge/Android-6.0%2B-3DDC84.svg)](#-aplicación-android)
+[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-4CFF8A?style=for-the-badge)](LICENSE)
+[![Sin fines de lucro](https://img.shields.io/badge/Sin_fines_de_lucro-🕊️-2FE0DA?style=for-the-badge)](#-licencia-y-propósito)
+[![Android](https://img.shields.io/badge/Android_6.0+-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-aplicación-android)
+[![Sin dependencias](https://img.shields.io/badge/Dependencias-0-F4551E?style=for-the-badge)](#-servidor--mapa-compartido)
+
+<img src="docs/mapa.png" alt="Mapa compartido en vivo" width="100%">
+
+<sub>Mapa compartido: tres equipos detectando el mismo dispositivo, marcas de campo
+y áreas de peligro — todo en vivo</sub>
 
 </div>
 
@@ -85,6 +93,25 @@ lejos", no para "está a 4,2 m".
 Cuando **3+ sensores** ven el mismo dispositivo se estima su posición por
 multilateración (Gauss-Newton), mostrando el error RMS junto al resultado: la
 incertidumbre se muestra, no se oculta.
+
+---
+
+## 📸 Cómo se ve
+
+<div align="center">
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="docs/mapa-movil.png" alt="Mapa en el celular" width="100%"><br>
+<sub><b>Mapa en el celular</b><br>Público, sin clave. Cualquiera ve dónde se está buscando.</sub>
+</td>
+<td width="50%" align="center">
+<img src="docs/instalacion.png" alt="Página de instalación" width="100%"><br>
+<sub><b>Página de instalación</b><br>Explica qué hace, qué NO hace y cómo instalarla.</sub>
+</td>
+</tr>
+</table>
+</div>
 
 ---
 
